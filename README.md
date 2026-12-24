@@ -1,5 +1,6 @@
 # Hospital Management Web
 
+[![CI](https://github.com/euzghe/hospital-management-web/actions/workflows/ci.yml/badge.svg)](https://github.com/euzghe/hospital-management-web/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs&logoColor=white)
@@ -27,6 +28,10 @@ Some problems I found and fixed while reviewing the original course project:
 - **Wrong-doctor bug.** The frontend sent a doctor's *user* id while the backend matched it against both `doctors.id` and `doctors.user_id`, so a booking could land on a different doctor. Everything now uses `doctors.id`.
 - **Secrets.** Database credentials and the JWT secret moved from source code to `server/.env`, and were removed from the git history.
 - Database error details are logged on the server instead of being sent to the client.
+
+## Continuous integration
+
+Every push runs [GitHub Actions](.github/workflows/ci.yml) on a fresh MySQL 8 database: it builds the frontend, loads `schema.sql`, creates the first admin, has the admin add a doctor, and then runs the security check and the 20-request double-booking test. The badge is green only if all of them pass.
 
 ## Getting started
 
