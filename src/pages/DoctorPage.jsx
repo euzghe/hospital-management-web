@@ -1,10 +1,15 @@
 // DoctorPage.jsx en üst kısım
 import { useEffect, useState } from "react";
 import "../styles/layout.css";
+import "../styles/admin.css";
+import "../styles/leave.css";
+import "../styles/doctor.css";
 import React from 'react';
 
 // 'api' kelimesini süslü parantezin başına, virgülle ayırarak ekle
 import api, {
+    getPatientById,
+    getPatientHistoryById,
     getDoctorAppointments,
     getPatientByTc,
     updateAppointmentStatus,
@@ -162,10 +167,24 @@ const formatDate = (dateInput) => {
         return date.toLocaleDateString('tr-TR', { year: 'numeric', month: '2-digit', day: '2-digit' });
     } catch { return ''; }
 };
+// Yerel tarihe göre YYYY-MM-DD. Önceden toISOString (UTC) kullanılıyordu: Türkiye'de (UTC+3)
+// gece yarısı oluşturulan tarihler bir önceki güne kayıyor, takvimde "bugün" yanlış güne düşüyordu.
 const getShortDate = (date) => {
     if (!(date instanceof Date)) { date = new Date(date); }
-    return date.toISOString().split('T')[0];
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
+const DR_PATHS = {
+    left: <path d="m15 18-6-6 6-6" />,
+    right: <path d="m9 18 6-6-6-6" />,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+    edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
+    calendar: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
+    user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+};
+const DrIcon = ({ name, size = 18 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{DR_PATHS[name]}</svg>
+);
+const drInitials = (a, b) => `${a?.[0] ?? ''}${b?.[0] ?? ''}`.toLocaleUpperCase('tr-TR') || '?';
 const addDays = (date, days) => {
     const d = new Date(date);
     d.setDate(d.getDate() + days);
@@ -192,6 +211,7 @@ export default function DoctorPage({ user, onLogout }) {
     const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
     // --- TAKVİM VE İZİN YÖNETİMİ STATE'LERİ ---
     const [currentWeekStart, setCurrentWeekStart] = useState(getStartOfWeek(new Date()));
+    const [expandedDay, setExpandedDay] = useState(null); // takvimde tüm randevuları açılan gün
     const [leaveDates, setLeaveDates] = useState([]); // İzinli günler (YYYY-MM-DD formatında)
     const [leaveDateInput, setLeaveDateInput] = useState(''); // İzin ekleme inputu
     const [leaveLoading, setLeaveLoading] = useState(false);
@@ -218,6 +238,7 @@ export default function DoctorPage({ user, onLogout }) {
     const [patientError, setPatientError] = useState("");
     const [selectedAppointment, setSelectedAppointment] = useState(null);
     const [patientDetails, setPatientDetails] = useState(null);
+    const [patientDetailsError, setPatientDetailsError] = useState(null);
     const [doctorNote, setDoctorNote] = useState('');
     const [quickPatientInfo, setQuickPatientInfo] = useState(null);
     const [queriedPatientAppointments, setQueriedPatientAppointments] = useState([]);
@@ -280,14 +301,19 @@ const handleDetailsClick = async (appointment) => {
     setPatientDetails(null);
     setPatientHistory([]); // Önceki hastanın geçmişini temizle
 
-    // Geçmişi çek
-    fetchPatientHistory(appointment.tc_no);
+    setPatientDetailsError(null);
 
+    // Hasta, randevudaki patient_id ile getirilir (TC'si girilmemiş hastalarda TC ile arama çalışmıyordu)
     try {
-        const response = await getPatientByTc(appointment.tc_no);
-        setPatientDetails(response.data);
+        const [detail, history] = await Promise.all([
+            getPatientById(appointment.patient_id),
+            getPatientHistoryById(appointment.patient_id),
+        ]);
+        setPatientDetails(detail.data);
+        setPatientHistory((history.data || []).filter(h => h.id !== appointment.id));
     } catch (error) {
         console.error("Hasta detayları çekilemedi:", error);
+        setPatientDetailsError("Hasta bilgileri alınamadı. Lütfen tekrar deneyin.");
     }
 };
 
@@ -977,24 +1003,49 @@ function renderDoctorActionArea() {
                         </span>
                     </div>
 
-                    {patientDetails ? (
-                        <div className="detail-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-                            <div className="detail-section" style={{ background: '#f8f9fa', padding: '15px', borderRadius: '8px' }}>
-                                <h4 style={{ marginTop: 0 }}>📅 Randevu Bilgileri</h4>
-                                <p><strong>Tarih:</strong> {new Date(app.appointment_date).toLocaleDateString()}</p>
-                                <p><strong>Saat:</strong> {app.time}</p>
-                                <p><strong>Şikayet:</strong> {app.reason}</p>
+                    {patientDetailsError ? (
+                        <div className="dr-alert" role="alert">{patientDetailsError}</div>
+                    ) : !patientDetails ? (
+                        <p className="ad-muted" style={{ textAlign: 'center', margin: '20px 0' }}>Hasta bilgileri yükleniyor…</p>
+                    ) : (() => {
+                        const p = patientDetails;
+                        const age = p.date_of_birth ? (() => {
+                            const b = new Date(p.date_of_birth), n = new Date();
+                            return n.getFullYear() - b.getFullYear() - (n < new Date(n.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
+                        })() : null;
+                        const missing = [!p.tc_no && 'TC', !p.date_of_birth && 'doğum tarihi', !p.blood_type && 'kan grubu', !p.phone_number && 'telefon'].filter(Boolean);
+                        return (
+                            <div>
+                                <div className="dr-patient">
+                                    <div className="ad-avatar" aria-hidden="true">{drInitials(p.first_name, p.last_name)}</div>
+                                    <div>
+                                        <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>{p.first_name} {p.last_name}</div>
+                                        <div className="ad-muted">
+                                            {p.tc_no ? `TC ${p.tc_no}` : 'TC girilmemiş'}
+                                            {p.phone_number && ` · ${p.phone_number}`}
+                                            {p.email && ` · ${p.email}`}
+                                        </div>
+                                    </div>
+                                </div>
+                                <dl className="dr-facts">
+                                    <div className={`dr-fact ${p.tc_no ? '' : 'alert'}`}><dt>TC kimlik</dt><dd>{p.tc_no || 'Girilmemiş'}</dd></div>
+                                    <div className="dr-fact"><dt>Randevu</dt><dd>{new Date(app.appointment_date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })} · {app.time}</dd></div>
+                                    <div className="dr-fact"><dt>Yaş / Cinsiyet</dt><dd>{[age !== null && `${age}`, p.gender].filter(Boolean).join(' · ') || '–'}</dd></div>
+                                    <div className="dr-fact"><dt>Kan grubu</dt><dd>{p.blood_type || '–'}</dd></div>
+                                    <div className="dr-fact"><dt>Boy / Kilo</dt><dd>{p.height ? `${p.height} cm` : '–'} / {p.weight ? `${p.weight} kg` : '–'}</dd></div>
+                                    <div className={`dr-fact ${p.allergies ? 'alert' : ''}`}><dt>Alerjiler</dt><dd>{p.allergies || 'Bilinen yok'}</dd></div>
+                                    <div className="dr-fact"><dt>Kronik hastalıklar</dt><dd>{p.diseases || 'Bilinen yok'}</dd></div>
+                                    <div className="dr-fact"><dt>Şikâyet</dt><dd>{app.reason || '–'}</dd></div>
+                                    <div className="dr-fact"><dt>Önceki ziyaret</dt><dd>{patientHistory.length} kayıt</dd></div>
+                                </dl>
+                                {missing.length > 0 && (
+                                    <p className="dr-help" style={{ color: 'var(--warning)' }}>
+                                        Hasta profilinde eksik bilgi var: {missing.join(', ')}. Hasta bunları kendi Profil sayfasından doldurabilir.
+                                    </p>
+                                )}
                             </div>
-                            <div className="detail-section" style={{ background: '#f8f9fa', padding: '15px', borderRadius: '8px' }}>
-                                <h4 style={{ marginTop: 0 }}>👤 Hasta Profili</h4>
-                                <p><strong>TC No:</strong> {patientDetails.tc_no || 'Bilinmiyor'}</p>
-                                <p><strong>Doğum Tarihi:</strong> {formatDate(patientDetails.date_of_birth) || 'Bilinmiyor'}</p>
-                                <p><strong>Cinsiyet:</strong> {patientDetails.gender || 'Bilinmiyor'}</p>
-                            </div>
-                        </div>
-                    ) : (
-                        <p style={{ textAlign: 'center', margin: '20px 0' }}>Hasta detayları yükleniyor...</p>
-                    )}
+                        );
+                    })()}
 
                     {/* --- ORTAK ALAN: DOKTOR NOTU --- */}
                     <div className="form-field full-width" style={{ marginTop: '20px' }}>
@@ -1071,113 +1122,83 @@ function renderDoctorActionArea() {
 
     // --- YENİ BİLEŞEN: İZİN YÖNETİMİ ---
    function renderLeaveManagement() {
-        const safeLeaves = Array.isArray(leaveDates) ? leaveDates : [];
+       const safeLeaves = Array.isArray(leaveDates) ? leaveDates : [];
+       const statusOf = (l) => (l.status ? l.status.toLowerCase() : 'pending');
+       const TABS = [
+           { id: 'pending', label: 'Bekleyen', badge: 'Onay bekliyor', empty: 'Bekleyen izin talebin yok', hint: 'Yukarıdan yeni bir talep oluşturabilirsin.' },
+           { id: 'approved', label: 'Onaylanan', badge: 'Onaylandı', empty: 'Onaylanmış iznin yok', hint: 'Yönetici onayladığında burada görünür.' },
+           { id: 'rejected', label: 'Reddedilen', badge: 'Reddedildi', empty: 'Reddedilmiş talebin yok', hint: '' },
+       ];
+       const tab = TABS.find(t => t.id === leaveTab) || TABS[0];
+       const filteredLeaves = safeLeaves.filter(l => statusOf(l) === tab.id)
+           .sort((a, b) => new Date(a.date || a) - new Date(b.date || b));
+       const daysFromToday = (d) => {
+           const a = new Date(d); a.setHours(0, 0, 0, 0);
+           const t = new Date(); t.setHours(0, 0, 0, 0);
+           const n = Math.round((a - t) / 86400000);
+           return n === 0 ? 'bugün' : n === 1 ? 'yarın' : n > 0 ? `${n} gün sonra` : `${-n} gün önce`;
+       };
 
-       const filteredLeaves = safeLeaves.filter(req => {
-            const status = req.status ? req.status.toLowerCase() : 'pending';
-           return status === leaveTab.toLowerCase();
-       });
-
-console.log("Mevcut Sekme:", leaveTab, "Gelen Veriler:", safeLeaves);
        return (
-           <div style={{ maxWidth: '850px', margin: '0 auto', padding: '20px', animation: 'fadeIn 0.5s ease' }}>
-               {/* ÜST BAŞLIK */}
-               <div style={{ marginBottom: '30px', borderBottom: '2px solid #f0f2f5', paddingBottom: '15px' }}>
-                   <h1 style={{ fontSize: "26px", fontWeight: '800', color: '#2c3e50', margin: 0 }}>
-                       İzin ve Takvim Yönetimi
-                   </h1>
-                   <p style={{ margin: '5px 0 0', color: '#7f8c8d', fontSize: '1rem' }}>
-                       Çalışma takviminizi planlayın ve izin taleplerinizi takip edin.
-                   </p>
-               </div>
-
-               {/* İZİN EKLEME FORMU (Hızlı İşlem) */}
-               <div className="card" style={{ padding: '25px', borderRadius: '20px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', marginBottom: '30px', border: '1px solid #f0f2f5' }}>
-                   <h3 style={{ marginTop: 0, marginBottom: '20px', fontSize: '1.1rem', color: '#34495e' }}>➕ Yeni İzin Talebi Oluştur</h3>
-                   <div style={{ display: 'flex', gap: '15px', alignItems: 'flex-end' }}>
-                       <div style={{ flex: 1 }}>
-                           <label style={{ display: 'block', marginBottom: '8px', fontWeight: '600', color: '#555', fontSize: '0.85rem' }}>İzin Tarihi</label>
-                           <input
-                               type="date"
-                               className="form-input"
-                               style={{ width: '100%', borderRadius: '12px' }}
-                               value={leaveDateInput}
-                               onChange={(e) => setLeaveDateInput(e.target.value)}
-                               min={getShortDate(new Date())}
-                           />
-                       </div>
-                       <button
-                           onClick={() => { if(leaveDateInput) handleAddLeave(leaveDateInput); setLeaveDateInput(''); }}
-                           className="appointment-submit"
-                           style={{ height: '48px', marginTop: 0, padding: '0 30px', borderRadius: '12px', backgroundColor: '#f39c12' }}
-                           disabled={!leaveDateInput}
-                       >
-                           Talebi Gönder
-                       </button>
+           <div className="ad-page">
+               <div className="ad-header">
+                   <div>
+                       <h1>İzin Yönetimi</h1>
+                       <p>İzin talebi oluştur ve taleplerinin durumunu takip et.</p>
                    </div>
                </div>
 
-               {/* SEKMELER (Tabs) */}
-               <div style={{ display: 'flex', gap: '10px', marginBottom: '25px', background: '#f8f9fa', padding: '10px', borderRadius: '15px', width: 'fit-content' }}>
-                   {[
-                       { id: 'pending', label: '⏳ Bekleyenler', color: '#f39c12' },
-                       { id: 'approved', label: '✅ Onaylananlar', color: '#27ae60' },
-                       { id: 'rejected', label: '❌ Reddedilenler', color: '#e74c3c' }
-                   ].map(tab => (
-                       <button
-                           key={tab.id}
-                           onClick={() => setLeaveTab(tab.id)}
-                           style={{
-                               padding: '12px 24px', borderRadius: '10px', border: 'none', cursor: 'pointer', fontWeight: 'bold', fontSize: '0.9rem', transition: 'all 0.3s ease',
-                               backgroundColor: leaveTab === tab.id ? tab.color : 'transparent',
-                               color: leaveTab === tab.id ? 'white' : '#7f8c8d'
-                           }}
-                       >
-                           {tab.label}
+               <section className="ad-panel" style={{ marginBottom: 24 }}>
+                   <h2>Yeni izin talebi</h2>
+                   <form className="dr-form" onSubmit={(e) => { e.preventDefault(); if (leaveDateInput) { handleAddLeave(leaveDateInput); setLeaveDateInput(''); } }}>
+                       <div className="dr-field">
+                           <label htmlFor="leave-date">İzin günü</label>
+                           <input id="leave-date" type="date" value={leaveDateInput}
+                               onChange={(e) => setLeaveDateInput(e.target.value)} min={getShortDate(new Date())} />
+                       </div>
+                       <button type="submit" className="ad-btn ad-btn-primary" disabled={!leaveDateInput || leaveLoading}>
+                           {leaveLoading ? 'Gönderiliyor…' : 'Talebi gönder'}
+                       </button>
+                   </form>
+                   <p className="dr-help">Talep yöneticiye gider. Onaylanan günlerde hastalar sana randevu alamaz.</p>
+               </section>
+
+               <div className="leave-stats" role="tablist" aria-label="İzin durumu">
+                   {TABS.map(t => (
+                       <button key={t.id} role="tab" aria-selected={tab.id === t.id} className={`leave-stat ${t.id}`} onClick={() => setLeaveTab(t.id)}>
+                           <span className="leave-stat-label"><span className="dot" />{t.label}</span>
+                           <span className="leave-stat-count">{safeLeaves.filter(l => statusOf(l) === t.id).length}</span>
                        </button>
                    ))}
                </div>
 
-               {/* İZİN LİSTESİ (Kart Tasarımı) */}
-               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '20px' }}>
-                   {filteredLeaves.length > 0 ? (
-                       filteredLeaves.map((leave, index) => (
-                           <div key={index} style={{
-                               background: 'white', padding: '20px', borderRadius: '20px', border: '1px solid #f0f2f5',
-                               borderLeft: `6px solid ${leaveTab === 'approved' ? '#27ae60' : leaveTab === 'rejected' ? '#e74c3c' : '#f39c12'}`,
-                               boxShadow: '0 8px 20px rgba(0,0,0,0.03)', position: 'relative'
-                           }}>
-                               <div style={{ fontWeight: 'bold', fontSize: '1.2rem', color: '#2c3e50', marginBottom: '5px' }}>
-                                   {formatDate(leave.date || leave)}
+               <div className="leave-grid" role="tabpanel">
+                   {filteredLeaves.length > 0 ? filteredLeaves.map((leave, index) => {
+                       const d = leave.date || leave;
+                       return (
+                           <article key={index} className="leave-card">
+                               <div className="leave-card-top">
+                                   <div className="leave-avatar" aria-hidden="true"><DrIcon name="calendar" /></div>
+                                   <div>
+                                       <div className="dr-leave-date">{new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                                       <div className="dr-leave-sub" style={{ textTransform: 'capitalize' }}>
+                                           {new Date(d).toLocaleDateString('tr-TR', { weekday: 'long' })} · {daysFromToday(d)}
+                                       </div>
+                                   </div>
+                                   <span className={`leave-badge ${tab.id}`}>{tab.badge}</span>
                                </div>
-                               <div style={{ color: '#95a5a6', fontSize: '0.85rem', marginBottom: '15px', textTransform: 'capitalize' }}>
-                                   {new Date(leave.date || leave).toLocaleDateString('tr-TR', { weekday: 'long' })}
-                               </div>
-
-                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                   <span style={{
-                                       fontSize: '0.75rem', fontWeight: '800', padding: '5px 12px', borderRadius: '12px',
-                                       backgroundColor: leaveTab === 'approved' ? '#eafaf1' : leaveTab === 'rejected' ? '#fdf2f2' : '#fff9eb',
-                                       color: leaveTab === 'approved' ? '#27ae60' : leaveTab === 'rejected' ? '#e74c3c' : '#f39c12'
-                                   }}>
-                                       {leaveTab === 'approved' ? 'ONAYLANDI' : leaveTab === 'rejected' ? 'REDDEDİLDİ' : 'BEKLİYOR'}
-                                   </span>
-
-                                   {leaveTab === 'pending' && (
-                                       <button
-                                           onClick={() => handleRemoveLeave(leave.date || leave)}
-                                           style={{ background: 'none', border: 'none', color: '#95a5a6', cursor: 'pointer', fontSize: '0.8rem', textDecoration: 'underline' }}
-                                       >
-                                           İptal Et
-                                       </button>
-                                   )}
-                               </div>
-                           </div>
-                       ))
-                   ) : (
-                       <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '60px', background: '#f8fafc', borderRadius: '20px', border: '2px dashed #e2e8f0' }}>
-                           <div style={{ fontSize: '3rem', marginBottom: '15px' }}>🏜️</div>
-                           <p style={{ color: '#94a3b8', fontWeight: '500' }}>Bu kategoride herhangi bir kayıt bulunmuyor.</p>
+                               {tab.id === 'pending' && (
+                                   <div className="leave-actions">
+                                       <button className="btn-reject" onClick={() => handleRemoveLeave(d)}>Talebi iptal et</button>
+                                   </div>
+                               )}
+                           </article>
+                       );
+                   }) : (
+                       <div className="leave-empty">
+                           <DrIcon name="calendar" size={40} />
+                           <strong>{tab.empty}</strong>
+                           {tab.hint && <p>{tab.hint}</p>}
                        </div>
                    )}
                </div>
@@ -1286,96 +1307,45 @@ function renderRadiologyReporting() {
 }
     // --- 1. RENDER PROFİL GÖRÜNTÜLEME MODU (DÜZELTİLDİ) ---
    function renderProfileView() {
-       // Kurumsal Sarı Renk Paleti
-       const primaryYellow = '#f1c40f'; // Daha canlı bir sarı
-       const hoverYellow = '#f39c12';
+       const edu = (Array.isArray(profileData.education) ? profileData.education : String(profileData.education || '').split('\n'))
+           .map(x => String(x).trim()).filter(Boolean);
 
        return (
-           <div style={{ maxWidth: '850px', margin: '0 auto', animation: 'fadeIn 0.5s ease' }}>
-               {/* ÜST BAŞLIK ALANI */}
-               <div style={{ display: 'flex', alignItems: 'center', gap: '20px', marginBottom: '30px' }}>
-                   <div style={{
-                       width: '70px', height: '70px', backgroundColor: primaryYellow, borderRadius: '50%',
-                       display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '2rem',
-                       boxShadow: `0 4px 15px rgba(241, 196, 15, 0.3)`
-                   }}>👤</div>
-                   <div>
-                       <h1 style={{ margin: 0, fontSize: '26px', fontWeight: '800', color: '#2c3e50' }}>Profil Bilgileri</h1>
-                       <p style={{ margin: 0, color: '#7f8c8d' }}>Kurumsal kimlik ve hesap detaylarınız</p>
+           <div className="ad-page" style={{ maxWidth: 900 }}>
+               <section className="ad-panel" style={{ marginBottom: 16 }}>
+                   <div className="dr-profile-hero">
+                       <div className="ad-avatar" aria-hidden="true">{drInitials(profileData.firstName, profileData.lastName)}</div>
+                       <div style={{ flex: 1, minWidth: 200 }}>
+                           <h2>{profileData.title} {profileData.firstName} {profileData.lastName}</h2>
+                           <span className="ad-chip">{profileData.specialization}</span>
+                       </div>
+                       <button className="ad-btn" onClick={() => { setIsEditingProfile(true); setProfileMessage({ type: '', text: '' }); }}>
+                           <DrIcon name="edit" size={16} /> Bilgileri düzenle
+                       </button>
                    </div>
+               </section>
+
+               <div className="ad-two" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                   <section className="ad-panel">
+                       <h2>Hesap bilgileri</h2>
+                       <dl className="dr-info">
+                           <div><dt>Ad soyad</dt><dd>{profileData.firstName} {profileData.lastName}</dd></div>
+                           <div><dt>Unvan</dt><dd>{profileData.title}</dd></div>
+                           <div><dt>Uzmanlık</dt><dd>{profileData.specialization}</dd></div>
+                           <div><dt>E-posta</dt><dd>{profileData.email}</dd></div>
+                       </dl>
+                   </section>
+
+                   <section className="ad-panel">
+                       <h2>Eğitim ve akademik geçmiş</h2>
+                       {edu.length > 0 ? (
+                           <ul className="dr-timeline">{edu.map((e, i) => <li key={i}>{e}</li>)}</ul>
+                       ) : (
+                           <p className="ad-muted" style={{ margin: 0 }}>Henüz eklenmemiş. “Bilgileri düzenle” ile ekleyebilirsin.</p>
+                       )}
+                   </section>
                </div>
-
-               {/* ANA PROFİL KARTI */}
-               <div className="card" style={{
-                   padding: '35px', borderRadius: '20px', border: '1px solid #f0f2f5',
-                   boxShadow: '0 10px 30px rgba(0,0,0,0.05)', position: 'relative', marginBottom: '25px'
-               }}>
-                   {/* Sarı Vurgu Çizgisi */}
-                   <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '6px', backgroundColor: primaryYellow }}></div>
-
-                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '40px' }}>
-                       <div>
-                           <label style={pLabelStyle}>AD SOYAD</label>
-                           <div style={pValueStyle}>{profileData.firstName} {profileData.lastName}</div>
-                       </div>
-                       <div>
-                           <label style={pLabelStyle}>E-POSTA ADRESİ 📧</label>
-                           <div style={pValueStyle}>{profileData.email}</div>
-                       </div>
-                       <div>
-                           <label style={pLabelStyle}>AKADEMİK UNVAN 🎓</label>
-                           <div style={pValueStyle}> {profileData.title}</div>
-                       </div>
-                       <div>
-                           <label style={pLabelStyle}>UZMANLIK ALANI</label>
-                           <div style={pValueStyle}> {profileData.specialization}</div>
-                       </div>
-                   </div>
-
-                   <button
-                       onClick={() => { setIsEditingProfile(true); setProfileMessage({ type: '', text: '' }); }}
-                       style={{
-                           ...pButtonStyle,
-                           backgroundColor: primaryYellow,
-                           boxShadow: `0 4px 15px rgba(241, 196, 15, 0.3)`,
-                           color: '#2c3e50' // Koyu metin sarı üzerinde daha iyi okunur
-                       }}
-                   >
-                       ⚙️ Bilgileri Güncelle
-                   </button>
-               </div>
-
-               {/* YENİ: EĞİTİM BİLGİLERİ KARTU */}
-              {/* DoctorPage.jsx içindeki Eğitim Kartı Bölümü */}
-           {/* DoctorPage.jsx içindeki "EĞİTİM BİLGİLERİ KARTU" bölümünü bu kodla değiştirin */}
-           <div className="card" style={{ padding: '30px', borderRadius: '20px', border: '1px solid #f0f2f5', boxShadow: '0 10px 30px rgba(0,0,0,0.05)', position: 'relative' }}>
-               <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '6px', backgroundColor: '#34495e' }}></div>
-               <h3 style={{ marginTop: 0, marginBottom: '20px', color: '#2c3e50', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                   📚 Eğitim ve Akademik Geçmiş
-               </h3>
-              {/* DoctorPage.jsx içindeki eğitim bölümünü bu kodla değiştir */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-                  {profileData.education &&
-                   (Array.isArray(profileData.education) ? profileData.education.length > 0 : profileData.education.trim() !== "") ? (
-
-                      // Veri diziyse direkt kullan, string ise böl
-                      (Array.isArray(profileData.education)
-                          ? profileData.education
-                          : profileData.education.split('\n')
-                      )
-                      .filter(line => line && line.toString().trim() !== "")
-                      .map((edu, index) => (
-                          <div key={index} style={{ display: 'flex', alignItems: 'flex-start', gap: '15px' }}>
-                              <div style={{ width: '10px', height: '10px', backgroundColor: '#f1c40f', borderRadius: '50%', marginTop: '6px' }}></div>
-                              <div style={{ fontWeight: '600', color: '#2c3e50' }}>{edu}</div>
-                          </div>
-                      ))
-                  ) : (
-                      <p style={{ color: '#95a5a6', fontStyle: 'italic' }}>Henüz akademik geçmiş bilgisi girilmemiştir.</p>
-                  )}
-              </div>
            </div>
-                  </div>
        );
    }
 
@@ -1469,137 +1439,87 @@ const cancelButtonStyle = { padding: '12px 30px', backgroundColor: '#ecf0f1', co
     function renderWorkCalendar() {
         const weekStart = currentWeekStart;
         const weekEnd = addDays(currentWeekStart, 6);
+        const todayKey = getShortDate(new Date());
 
-        // Haftalık Randevuları Filtreleme
-        const appointmentsInCurrentWeek = appointments.filter(app => {
-            const appDate = new Date(app.appointment_date);
-            return appDate >= weekStart && appDate <= weekEnd;
-        });
-
-        // Randevuları tarihe göre gruplama
-        const appsByDate = appointmentsInCurrentWeek.reduce((acc, app) => {
-            const dateKey = getShortDate(app.appointment_date);
-            acc[dateKey] = acc[dateKey] || [];
-            acc[dateKey].push(app);
+        const appsByDate = appointments.reduce((acc, app) => {
+            if (app.status === 'canceled') return acc;
+            const k = getShortDate(app.appointment_date);
+            (acc[k] = acc[k] || []).push(app);
             return acc;
         }, {});
 
-        // Tablo için 7 günlük veriyi hazırlama
-        const weekData = [];
-        for(let i = 0; i < 7; i++) {
+        const weekData = Array.from({ length: 7 }, (_, i) => {
             const date = addDays(weekStart, i);
             const dayName = date.toLocaleDateString('tr-TR', { weekday: 'long' });
             const dateKey = getShortDate(date);
-            const schedule = FIXED_SCHEDULE[dayName];
-            const appsCount = appsByDate[dateKey]?.length || 0;
+            const apps = (appsByDate[dateKey] || []).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
             const isLeaveDay = leaveDates.some(l => {
-                const lDate = l.date ? new Date(l.date).toISOString().split('T')[0] : (typeof l === 'string' ? l : null);
+                const lDate = l.date ? getShortDate(l.date) : (typeof l === 'string' ? l : null);
                 return lDate === dateKey && l.status === 'approved';
             });
-            weekData.push({
-                date,
-                dayName,
-                dateKey,
-                schedule,
-                appsCount,
-                isLeaveDay
-            });
-        }
-
-        // BAŞLIK İÇİN TARİH BİLGİLERİ
-        const weekStartText = formatDate(weekStart);
-        const weekEndText = formatDate(weekEnd);
-
+            return { date, dayName, dateKey, schedule: FIXED_SCHEDULE[dayName], apps, isLeaveDay, isToday: dateKey === todayKey };
+        });
+        const total = weekData.reduce((n, d) => n + d.apps.length, 0);
+        const busiest = weekData.reduce((b, d) => (d.apps.length > (b?.apps.length || 0) ? d : b), null);
+        const isThisWeek = getShortDate(getStartOfWeek(new Date())) === getShortDate(weekStart);
+        const fmtShort = (d) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
 
         return (
-            <>
-                <h1 style={{ fontSize: "24px", marginBottom: "16px" }}>
-                    Çalışma Takvimi (Haftalık Görünüm)
-                </h1>
-
-                <div className="card">
-
-                    {/* NAVİGASYON BUTONLARI VE BAŞLIK */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
-                        <button
-                            onClick={handlePreviousWeek}
-                            className="action-button details-button"
-                            style={{ padding: '8px 15px' }}
-                        >
-                            ← Önceki Hafta
-                        </button>
-
-                        <h3 style={{ fontSize: "18px", margin: 0 }}>
-                            {weekStartText} - {weekEndText}
-                        </h3>
-
-                         <button
-                            onClick={handleNextWeek}
-                            className="action-button details-button"
-                            style={{ padding: '8px 15px' }}
-                        >
-                            Sonraki Hafta →
-                        </button>
+            <div className="ad-page">
+                <div className="ad-header">
+                    <div>
+                        <h1>Çalışma Takvimi</h1>
+                        <p>
+                            {total === 0 ? 'Bu hafta randevu yok' : `Bu hafta ${total} randevu`}
+                            {busiest && ` · en yoğun gün: ${busiest.dayName} (${busiest.apps.length})`}
+                        </p>
                     </div>
+                    <div className="dr-weeknav">
+                        {!isThisWeek && <button className="ad-btn ad-btn-sm" onClick={() => setCurrentWeekStart(getStartOfWeek(new Date()))}>Bu hafta</button>}
+                        <button className="dr-icon-btn" onClick={handlePreviousWeek} aria-label="Önceki hafta"><DrIcon name="left" /></button>
+                        <span className="range">{fmtShort(weekStart)} – {fmtShort(weekEnd)} {weekEnd.getFullYear()}</span>
+                        <button className="dr-icon-btn" onClick={handleNextWeek} aria-label="Sonraki hafta"><DrIcon name="right" /></button>
+                    </div>
+                </div>
 
-                    <p style={{fontSize: '14px', color: '#666', marginBottom: '15px'}}>Görüntülediğiniz hafta aralığındaki randevu yoğunluğunuz aşağıdadır.</p>
+                <div className="dr-week">
+                    {weekData.map(d => {
+                        const cls = d.isLeaveDay ? 'leave' : !d.schedule ? 'closed' : '';
+                        return (
+                            <section key={d.dateKey} className={`dr-day ${cls} ${d.isToday ? 'today' : ''}`} aria-label={`${d.dayName} ${fmtShort(d.date)}`}>
+                                <div className="dr-day-head">
+                                    <span className="dr-day-name">{d.date.toLocaleDateString('tr-TR', { weekday: 'short' })}</span>
+                                    <span className="dr-day-num">{d.date.getDate()}</span>
+                                </div>
+                                {d.isToday && <span className="dr-pill today">Bugün</span>}
+                                {d.isLeaveDay ? <span className="dr-pill leave">İzinli</span>
+                                    : !d.schedule ? <span className="dr-pill closed">Kapalı</span>
+                                    : <span className="dr-hours">{d.schedule.start} – {d.schedule.end}</span>}
 
-                    <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "15px" }}>
-                        <thead>
-                            <tr style={{ textAlign: "left", fontSize: "14px", color: "#6b7280" }}>
-                                <th style={{ padding: '8px 0'}}>Gün</th>
-                                <th>Çalışma Aralığı</th>
-                                <th>Randevu Sayısı</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {weekData.map((item) => {
-                                const isToday = getShortDate(item.date) === getShortDate(new Date());
-
-                                // SATIR ARKA PLAN RENGİNİ BELİRLEME
-                                let rowBgColor = 'inherit';
-                                if (item.isLeaveDay) {
-                                    rowBgColor = '#fff3cd50'; // Açık Sarı: İzinli Gün
-                                } else if (!item.schedule) {
-                                    rowBgColor = '#ffe3e350'; // Açık Kırmızı: Kapalı Gün (Hafta Sonu)
-                                } else if (isToday) {
-                                    rowBgColor = '#f0f8ff'; // Açık Mavi: Bugün
-                                }
-
-                                return (
-                                    <tr
-                                        key={item.dateKey}
-                                        style={{backgroundColor: rowBgColor}}
-                                    >
-                                        <td style={{ fontWeight: 600, padding: '8px 0', color: isToday ? '#007bff' : 'inherit' }}>
-                                            {item.dayName}
-                                        </td>
-                                        <td>
-                                            {/* İZİN DURUMUNU GÖSTERME */}
-                                            {item.isLeaveDay ? (
-                                                <span style={{color: '#856404', fontWeight: 700}}>İZİNLİ</span>
-                                            ) : item.schedule ? (
-                                                `${item.schedule.start} - ${item.schedule.end}`
-                                            ) : (
-                                                <span style={{color: '#c82333', fontWeight: 700}}>KAPALI</span>
-                                            )}
-                                        </td>
-                                        <td>
-                                            <span style={{
-                                                fontWeight: 600,
-                                                color: item.appsCount > 0 ? '#1e7e34' : '#6c757d'
-                                            }}>
-                                                {item.appsCount}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                );
-                            })}
-                        </tbody>
-                    </table>
-
-                        </div>
-            </>
+                                <div className="dr-slots">
+                                    {(expandedDay === d.dateKey ? d.apps : d.apps.slice(0, 4)).map(a => (
+                                        <button key={a.id} type="button" className={`dr-slot ${a.status === 'completed' ? 'completed' : ''}`}
+                                            onClick={() => handleDetailsClick(a)} title={`${a.time} ${a.patientName}: detayları aç`}
+                                            aria-label={`${a.time} ${a.patientName} randevusunun detaylarını aç`}>
+                                            <b>{a.time}</b> <span className="dr-slot-name">{a.patientName}</span>
+                                            {a.reason && <span className="dr-slot-reason">{a.reason}</span>}
+                                        </button>
+                                    ))}
+                                    {d.apps.length > 4 && (
+                                        <button className="dr-more" aria-expanded={expandedDay === d.dateKey}
+                                            onClick={() => setExpandedDay(expandedDay === d.dateKey ? null : d.dateKey)}>
+                                            {expandedDay === d.dateKey ? 'Daha az göster' : `+${d.apps.length - 4} randevu daha`}
+                                        </button>
+                                    )}
+                                    {d.schedule && !d.isLeaveDay && (
+                                        <span className="dr-count"><strong>{d.apps.length}</strong> randevu</span>
+                                    )}
+                                </div>
+                            </section>
+                        );
+                    })}
+                </div>
+            </div>
         );
     }
 
@@ -1625,8 +1545,9 @@ const cancelButtonStyle = { padding: '12px 30px', backgroundColor: '#ecf0f1', co
             <button
               className="sidebar-toggle"
               onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+              aria-label={isSidebarCollapsed ? "Menüyü genişlet" : "Menüyü daralt"}
             >
-              {isSidebarCollapsed ? "➡️" : "⬅️"}
+              <DrIcon name={isSidebarCollapsed ? "right" : "left"} size={16} />
             </button>
 
             {/* DOKTOR PROFİL ALANI */}
@@ -1682,19 +1603,6 @@ const cancelButtonStyle = { padding: '12px 30px', backgroundColor: '#ecf0f1', co
                 Hasta Sorgula
               </button>
 
-{activeSection === "search" && (
-                <form className="search-form" onSubmit={handleSearchTc}>
-                  <input
-                    type="text"
-                    placeholder="TC Kimlik No"
-                    value={searchTc}
-                    onChange={(e) => setSearchTc(e.target.value)}
-                    className="search-input"
-                  />
-                  <button type="submit" className="search-button">Ara</button>
-                </form>
-              )}
-
               <button
                 className={sectionButtonClass("profile")}
                 onClick={() => { setActiveSection("profile"); setIsEditingProfile(false); }}
@@ -1716,43 +1624,56 @@ const cancelButtonStyle = { padding: '12px 30px', backgroundColor: '#ecf0f1', co
         <main className="app-main">
           {/* --- HASTA SORGULA --- */}
           {activeSection === "search" && (
-              <div className="card">
-                  <h2>Hasta Bilgileri</h2>
+              <div className="ad-page">
+                  <div className="ad-header">
+                      <div>
+                          <h1>Hasta Sorgula</h1>
+                          <p>TC kimlik numarasıyla hastanın bilgilerine ve tıbbi geçmişine ulaş.</p>
+                      </div>
+                  </div>
 
-                  {patientError && (
-                      <p style={{ color: "red", marginTop: "8px" }}>{patientError}</p>
-                  )}
+                  <section className="ad-panel" style={{ marginBottom: 16 }}>
+                      <form className="dr-search" onSubmit={handleSearchTc} role="search">
+                          <label htmlFor="tc-search" className="visually-hidden">TC kimlik numarası</label>
+                          <input id="tc-search" type="text" inputMode="numeric" maxLength={11} autoComplete="off"
+                              placeholder="11 haneli TC kimlik no" value={searchTc}
+                              onChange={(e) => setSearchTc(e.target.value.replace(/\D/g, ''))} />
+                          <button type="submit" className="ad-btn ad-btn-primary" disabled={searchTc.length !== 11}>
+                              <DrIcon name="search" size={16} /> Ara
+                          </button>
+                      </form>
+                      {patientError && <div className="dr-alert" role="alert">{patientError}</div>}
+                  </section>
 
                   {!patientInfo && !patientError && (
-                      <p style={{ fontSize: "14px", color: "#555", marginTop: "8px" }}>
-                          Lütfen sol taraftan TC Kimlik No girerek bir hasta arayın.
-                      </p>
+                      <div className="ad-empty">
+                          <strong>Henüz arama yapılmadı</strong>
+                          Hastanın TC kimlik numarasını girip “Ara”ya bas.
+                      </div>
                   )}
 
                   {patientInfo && (
-                      <div style={{ marginTop: "20px" }}>
-                          {/* 1. Hasta Temel Bilgileri Tablosu */}
-                          <table style={{ borderCollapse: "collapse", fontSize: "14px", color: "#555", width: '100%' }}>
-                              <tbody>
-                                  <tr>
-                                      <td style={{ padding: "4px 12px 4px 0", fontWeight: 600, width: '150px' }}>Ad Soyad</td>
-                                      <td style={{ padding: "4px 0" }}>{patientInfo.first_name} {patientInfo.last_name}</td>
-                                  </tr>
-                                  <tr>
-                                      <td style={{ padding: "4px 12px 4px 0", fontWeight: 600 }}>TC Kimlik No</td>
-                                      <td style={{ padding: "4px 0" }}>{patientInfo.tc_no}</td>
-                                  </tr>
-                                  <tr>
-                                      <td style={{ padding: "4px 12px 4px 0", fontWeight: 600 }}>Doğum Tarihi</td>
-                                      <td style={{ padding: "4px 0" }}>{formatDate(patientInfo.date_of_birth) || 'Bilinmiyor'}</td>
-                                  </tr>
-                              </tbody>
-                          </table>
+                      <div>
+                          <section className="ad-panel">
+                              <div className="dr-patient">
+                                  <div className="ad-avatar" aria-hidden="true">{drInitials(patientInfo.first_name, patientInfo.last_name)}</div>
+                                  <div>
+                                      <h2 style={{ margin: 0, fontSize: '1.3rem' }}>{patientInfo.first_name} {patientInfo.last_name}</h2>
+                                      <div className="ad-muted">TC {patientInfo.tc_no}{patientInfo.email ? ` · ${patientInfo.email}` : ''}</div>
+                                  </div>
+                              </div>
+                              <dl className="dr-facts">
+                                  <div className="dr-fact"><dt>Doğum tarihi</dt><dd>{formatDate(patientInfo.date_of_birth) || '–'}</dd></div>
+                                  <div className="dr-fact"><dt>Cinsiyet</dt><dd>{patientInfo.gender || '–'}</dd></div>
+                                  <div className="dr-fact"><dt>Kan grubu</dt><dd>{patientInfo.blood_type || '–'}</dd></div>
+                                  <div className="dr-fact"><dt>Boy / Kilo</dt><dd>{patientInfo.height ? `${patientInfo.height} cm` : '–'} / {patientInfo.weight ? `${patientInfo.weight} kg` : '–'}</dd></div>
+                                  <div className={`dr-fact ${patientInfo.allergies ? 'alert' : ''}`}><dt>Alerjiler</dt><dd>{patientInfo.allergies || 'Bilinen yok'}</dd></div>
+                                  <div className="dr-fact"><dt>Kronik hastalıklar</dt><dd>{patientInfo.diseases || 'Bilinen yok'}</dd></div>
+                              </dl>
+                          </section>
 
-                            <div className="card" style={{ marginTop: '25px', borderTop: '4px solid #3498db' }}>
-                              <h3 style={{ color: '#2c3e50', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                  📜 Kapsamlı Tıbbi Geçmiş
-                              </h3>
+                            <section className="ad-panel" style={{ marginTop: 16 }}>
+                              <h2>Tıbbi geçmiş <span className="ad-muted" style={{ fontWeight: 400 }}>({queriedPatientAppointments.length} kayıt)</span></h2>
 
                               {queriedPatientAppointments.length > 0 ? (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
@@ -1829,11 +1750,11 @@ const cancelButtonStyle = { padding: '12px 30px', backgroundColor: '#ecf0f1', co
                                       ))}
                                   </div>
                               ) : (
-                                  <p style={{ textAlign: 'center', color: '#95a5a6', padding: '20px' }}>
+                                  <p className="ad-muted" style={{ textAlign: 'center', padding: '20px', margin: 0 }}>
                                       Hastaya ait geçmiş tıbbi kayıt bulunamadı.
                                   </p>
                               )}
-                          </div>
+                          </section>
                       </div> // patientInfo içeriğini kapatan div
                   )}
               </div> // Ana card'ı kapatan div

@@ -1,5 +1,37 @@
 import { useState, useEffect, useMemo } from "react";
 import "../styles/layout.css";
+import "../styles/admin.css";
+import "../styles/doctor.css";
+
+// --- Hasta paneli: ikonlar ve boş durum ---
+const PT_PATHS = {
+    user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+    plus: <path d="M12 5v14M5 12h14" />,
+    list: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></>,
+    report: <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M8 13h8M8 17h5" /></>,
+    pill: <><path d="M10.5 20.5a5 5 0 0 1-7-7l10-10a5 5 0 0 1 7 7Z" /><path d="m8.5 8.5 7 7" /></>,
+    flask: <><path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21h11.6a2 2 0 0 0 1.7-2.5L14 9V3" /><path d="M7 15h10" /></>,
+    scan: <><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" /><path d="M12 7v10M9 9h6M9 12h6M9 15h6" /></>,
+    note: <><path d="M4 4h16v12H8l-4 4Z" /><path d="M8 9h8M8 12h5" /></>,
+    calendar: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
+};
+const PtIcon = ({ name, size = 18 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PT_PATHS[name]}</svg>
+);
+const PtEmpty = ({ icon, title, text, action }) => (
+    <div className="pt-empty">
+        <div className="pt-empty-icon"><PtIcon name={icon} size={26} /></div>
+        <strong>{title}</strong>
+        {text && <p>{text}</p>}
+        {action}
+    </div>
+);
+const PtHeader = ({ title, sub, children }) => (
+    <div className="ad-header">
+        <div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+        {children}
+    </div>
+);
 import React from 'react';
 import { jsPDF } from "jspdf";
 // 'api'yi default import olarak alıp ismini 'apiService' yapıyoruz
@@ -938,7 +970,7 @@ console.log("Gönderilen Saat (Slot):", appointment.time);
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
                                 <div>
                                     <span style={{ color: '#666', display: 'block', fontSize: '0.75rem' }}>TARİH</span>
-                                    <strong>{appointment.date || 'Seçilmedi'}</strong>
+                                    <strong>{appointment.date ? new Date(`${appointment.date}T00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', weekday: 'short' }) : 'Seçilmedi'}</strong>
                                 </div>
                                 <div>
                                     <span style={{ color: '#666', display: 'block', fontSize: '0.75rem' }}>SAAT</span>
@@ -986,16 +1018,11 @@ function renderPrescriptions() {
             a.prescription !== "null"
         );
     return (
-        <div className="card">
-            <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '1.5rem' }}>💊</span> Reçetelerim
-            </h2>
-            <hr style={{ border: 'none', borderTop: '2px solid #f2c94c', marginBottom: '20px', opacity: 0.3 }} />
+        <div className="ad-page">
+            <PtHeader title="Reçetelerim" sub={prescriptions.length ? `${prescriptions.length} reçete` : 'Doktorunun yazdığı e-reçeteler burada görünür.'} />
 
             {prescriptions.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '40px', color: '#888' }}>
-                    <p>Henüz adınıza düzenlenmiş bir dijital reçete bulunmamaktadır.</p>
-                </div>
+                <PtEmpty icon="pill" title="Henüz reçeten yok" text="Muayene sonrası doktorun reçete yazarsa burada görürsün ve PDF olarak indirebilirsin." />
             ) : (
                 <div className="prescriptions-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '20px' }}>
                     {prescriptions.map(p => (
@@ -1063,18 +1090,28 @@ function renderPrescriptions() {
 }
 // --- EPİKRİZ (DOKTOR NOTLARI) LİSTELE ---
 function renderEpicrisis() {
-    const notes = allAppointments.filter(a => a.doctor_note);
+    const notes = allAppointments.filter(a => a.doctor_note)
+        .sort((a, b) => new Date(b.appointment_date) - new Date(a.appointment_date));
     return (
-        <div className="card">
-            <h2>📄 Epikriz Bilgileri</h2>
-            {notes.length === 0 ? <p>Kayıtlı epikriz raporunuz bulunmamaktadır.</p> : (
-                <div className="health-data-grid">
-                    {notes.map(n => (
-                        <div key={n.id} className="health-data-item" style={{borderLeft: '4px solid #64748b', padding: '10px', marginBottom: '10px', background: '#f8fafc'}}>
-                            <strong>📅 {new Date(n.appointment_date).toLocaleDateString()}</strong> - {n.specialization}
-                            <p style={{marginTop: '5px', fontStyle: 'italic'}}>"{n.doctor_note}"</p>
-                        </div>
-                    ))}
+        <div className="ad-page" style={{ maxWidth: 900 }}>
+            <PtHeader title="Epikriz" sub="Muayenelerinin ardından doktorlarının yazdığı özet notlar." />
+            {notes.length === 0 ? (
+                <PtEmpty icon="note" title="Henüz epikriz notun yok" text="Doktorun muayeneyi tamamlayıp not eklediğinde burada görünür." />
+            ) : (
+                <div className="pt-list">
+                    {notes.map(n => {
+                        const d = new Date(n.appointment_date);
+                        return (
+                            <article key={n.id} className="pt-appt" style={{ alignItems: 'start' }}>
+                                <div className="pt-date" aria-hidden="true"><b>{d.getDate()}</b><span>{d.toLocaleDateString('tr-TR', { month: 'short' })}</span></div>
+                                <div className="pt-appt-main" style={{ gridColumn: '2 / -1' }}>
+                                    <div className="pt-appt-title">{n.specialization}</div>
+                                    <div className="pt-appt-sub">{n.doctor_title || 'Dr.'} {n.doctor_first_name} {n.doctor_last_name} · {d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+                                    <p style={{ margin: '10px 0 0', lineHeight: 1.6 }}>{n.doctor_note}</p>
+                                </div>
+                            </article>
+                        );
+                    })}
                 </div>
             )}
         </div>
@@ -1190,30 +1227,21 @@ function renderTestResults() {
     // Veritabanından gelen tahlilleri filtrele
     const realTests = currentAppointments.filter(a => a && a.test_results && a.test_results !== null);
 
-    const mockData = [
-        {
-            id: "sample-1",
-            appointment_date: "2025-12-28",
-            doctor_title: "Doç. Dr.",
-            doctor_first_name: "Kemal",
-            doctor_last_name: "Doğan",
-            specialization: "Genel Dahiliye",
-            test_results: [
-                { test_name: "Hemoglobin (HGB)", result: "12.4", unit: "g/dL", ref_range: "13.5 - 17.5", status: "low" },
-                { test_name: "WBC (Akyuvar)", result: "7.8", unit: "10^3/µL", ref_range: "4.5 - 11.0", status: "normal" },
-                { test_name: "Glukoz (Açlık)", result: "105", unit: "mg/dL", ref_range: "70 - 100", status: "high" },
-                { test_name: "B12 Vitamini", result: "180", unit: "pg/mL", ref_range: "200 - 900", status: "low" }
-            ]
-        }
-    ];
-
-    const displayData = realTests.length > 0 ? realTests : mockData;
+    // Önceden gerçek veri yoksa uydurma bir tahlil raporu ("ÖRNEK GÖRÜNÜM") gösteriliyordu.
+    // Sağlık uygulamasında hastaya sahte tıbbi değer göstermek yanıltıcı; yerine boş durum gösteriliyor.
+    const displayData = realTests;
+    if (displayData.length === 0) {
+        return (
+            <div className="ad-page">
+                <PtHeader title="Tahlil Sonuçlarım" sub="Laboratuvar sonuçların burada görünür." />
+                <PtEmpty icon="flask" title="Henüz tahlil sonucun yok" text="Doktorun tahlil istediğinde, sonuçlar laboratuvardan geldikten sonra referans aralıklarıyla birlikte burada listelenir." />
+            </div>
+        );
+    }
 
     return (
-        <div className="card">
-            <h2 style={{ color: '#2c3e50', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '1.6rem' }}>🧪</span> Tahlil Sonuçlarım
-            </h2>
+        <div className="ad-page">
+            <PtHeader title="Tahlil Sonuçlarım" sub={`${displayData.length} laboratuvar raporu`} />
 
             {displayData.map((testGroup) => {
                 let results = [];
@@ -1250,7 +1278,7 @@ function renderTestResults() {
                             </div>
                             <div style={{ textAlign: 'right' }}>
                                 <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#2c3e50' }}>{new Date(testGroup.appointment_date).toLocaleDateString('tr-TR')}</div>
-                                {realTests.length === 0 && <span style={{fontSize: '0.7rem', color: '#f2c94c', fontWeight: 'bold'}}>ÖRNEK GÖRÜNÜM</span>}
+                                
                             </div>
                         </div>
 
@@ -1286,7 +1314,7 @@ function renderTestResults() {
 
                         <div style={{ padding: '12px 20px', backgroundColor: '#fafafa', textAlign: 'right', borderTop: '1px solid #eee' }}>
                             <button
-                                onClick={() => realTests.length > 0 ? downloadTestResultsPDF(testGroup) : alert("Örnek rapor PDF indirilemez.")}
+                                onClick={() => downloadTestResultsPDF(testGroup)}
                                 style={{ backgroundColor: '#2c3e50', color: '#fff', border: 'none', padding: '6px 15px', borderRadius: '4px', cursor: 'pointer', fontSize: '0.8rem' }}
                             >
                                 📄 PDF Raporu İndir
@@ -1307,9 +1335,9 @@ function renderReports() {
 
     if (reports.length === 0) {
         return (
-            <div className="card" style={{ textAlign: 'center', padding: '40px', color: '#94a3b8' }}>
-                <div style={{ fontSize: '3rem', marginBottom: '10px' }}>📜</div>
-                <p>Henüz adınıza düzenlenmiş bir tıbbi rapor bulunmamaktadır.</p>
+            <div className="ad-page">
+                <PtHeader title="Raporlarım" sub="Tamamlanan muayenelerine ait tıbbi raporlar." />
+                <PtEmpty icon="report" title="Henüz raporun yok" text="Bir muayenen tamamlandığında raporu burada görüntüleyebilirsin." />
             </div>
         );
     }
@@ -1407,97 +1435,12 @@ function renderReports() {
 }
 
 function renderRadiology() {
-    // Veritabanından gelen radyoloji verilerini filtrele (Status completed olanlar üzerinden gidebiliriz)
-    // Şimdilik sadece örnek veriyi gösterelim
-    const mockRadiology = [
-      {
-        id: "rad-1",
-        type: "MR",
-        title: "Lomber Spinal MR (Bel Emarı)",
-        date: "2025-11-15",
-        doctor: "Dr. Selim Yılmaz",
-        policlinic: "Radyoloji",
-        conclusion: "L4-L5 seviyesinde hafif düzeyde bulging izlenmiştir. Sinir kökü basısı saptanmadı.",
-        image_status: "Görüntü Hazır"
-      },
-      {
-        id: "rad-2",
-        type: "X-RAY",
-        title: "Akciğer Grafisi (PA)",
-        date: "2025-12-01",
-        doctor: "Dr. Ayşe Kaya",
-        policlinic: "Göğüs Hastalıkları",
-        conclusion: "Kardiyotorasik oran normaldir. Aktif parankimal infiltrasyon saptanmadı.",
-        image_status: "Görüntü Hazır"
-      }
-    ];
-
+    // Önceden herkese aynı iki uydurma rapor (bel MR'ı, akciğer grafisi) gösteriliyordu.
+    // Radyoloji raporları için henüz bir API yok (radiology_reports tablosu var ama kullanılmıyor).
     return (
-        <div className="card" style={{ animation: 'fadeIn 0.5s ease-in' }}>
-            <h2 style={{ color: '#2c3e50', marginBottom: '25px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <span style={{ fontSize: '1.6rem' }}>🩻</span> Radyolojik Görüntülerim
-            </h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '20px' }}>
-                {mockRadiology.map((rad) => (
-                    <div key={rad.id} style={{
-                        border: '1px solid #e0e6ed',
-                        borderRadius: '12px',
-                        background: '#fff',
-                        boxShadow: '0 4px 6px rgba(0,0,0,0.03)',
-                        display: 'flex',
-                        overflow: 'hidden'
-                    }}>
-                        {/* Sol İkon Alanı */}
-                        <div style={{
-                            width: '100px',
-                            background: '#f8f9fa',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            borderRight: '1px solid #eee'
-                        }}>
-                            <span style={{ fontSize: '2rem' }}>{rad.type === 'MR' ? '🧠' : '🩻'}</span>
-                            <span style={{ fontSize: '0.7rem', fontWeight: 'bold', marginTop: '5px', color: '#7f8c8d' }}>{rad.type}</span>
-                        </div>
-
-                        {/* İçerik Alanı */}
-                        <div style={{ padding: '20px', flex: 1 }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                <h3 style={{ margin: 0, fontSize: '1.1rem', color: '#2c3e50' }}>{rad.title}</h3>
-                                <span style={{ fontSize: '0.85rem', color: '#95a5a6' }}>{rad.date}</span>
-                            </div>
-
-                            <p style={{ margin: '0 0 15px 0', fontSize: '0.85rem', color: '#7f8c8d' }}>
-                                👨‍⚕️ <strong>Raporlayan:</strong> {rad.doctor} | {rad.policlinic}
-                            </p>
-
-                            <div style={{
-                                backgroundColor: '#fdfefe',
-                                padding: '12px',
-                                borderRadius: '8px',
-                                border: '1px solid #ebf2f5',
-                                marginBottom: '15px'
-                            }}>
-                                <strong style={{ fontSize: '0.8rem', color: '#34495e' }}>RAPOR SONUCU:</strong>
-                                <p style={{ margin: '5px 0 0 0', fontSize: '0.9rem', color: '#546e7a', fontStyle: 'italic' }}>
-                                    "{rad.conclusion}"
-                                </p>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: '10px' }}>
-                                <button className="btn-primary" style={{ fontSize: '0.8rem', padding: '8px 15px', backgroundColor: '#34495e' }}>
-                                    🖼️ Görüntüyü Aç
-                                </button>
-                                <button className="btn-secondary" style={{ fontSize: '0.8rem', padding: '8px 15px' }}>
-                                    📄 Raporu İndir
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                ))}
-            </div>
+        <div className="ad-page">
+            <PtHeader title="Radyolojik Görüntüler" sub="MR, röntgen ve ultrason raporların burada görünür." />
+            <PtEmpty icon="scan" title="Henüz radyoloji raporun yok" text="Bir görüntüleme tetkikin raporlandığında, sonuç özeti ve rapor burada listelenir." />
         </div>
     );
 }
@@ -1516,102 +1459,65 @@ function renderPlaceholder(title, icon) {
 }
     // --- YENİ BİRLEŞİK RANDEVU LİSTESİ RENDER FONKSİYONU ---
    function renderAppointmentsList() {
-       if (!allAppointments || allAppointments.length === 0) {
-           return (
-               <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
-                   <p>Henüz kayıtlı bir randevunuz bulunmamaktadır.</p>
-               </div>
-           );
-       }
+       const list = allAppointments || [];
+       const STATUS = {
+           scheduled: { label: 'Planlandı', cls: 'normal' },
+           completed: { label: 'Tamamlandı', cls: 'high' },
+           canceled: { label: 'İptal edildi', cls: 'risk' },
+       };
+       const upcoming = list.filter(a => !a.isPast && a.status === 'scheduled')
+           .sort((a, b) => new Date(a.appointment_date) - new Date(b.appointment_date) || (a.time || '').localeCompare(b.time || ''));
+       const past = list.filter(a => a.isPast || a.status !== 'scheduled')
+           .sort((a, b) => new Date(b.appointment_date) - new Date(a.appointment_date));
+       const newBtn = (
+           <button className="ad-btn ad-btn-primary" onClick={() => setActiveSection('create')}>
+               <PtIcon name="plus" size={16} /> Yeni randevu
+           </button>
+       );
 
-       const getStatusStyles = (status) => {
-           switch (status) {
-               case 'scheduled': return { label: 'Planlandı', color: '#3b82f6', bg: '#eff6ff' };
-               case 'completed': return { label: 'Bitti', color: '#10b981', bg: '#ecfdf5' };
-               case 'canceled': return { label: 'İptal', color: '#ef4444', bg: '#fef2f2' };
-               default: return { label: '---', color: '#6b7280', bg: '#f3f4f6' };
-           }
+       const Row = (a) => {
+           const d = new Date(a.appointment_date);
+           const st = STATUS[a.status] || { label: '–', cls: 'none' };
+           const canCancel = !a.isPast && a.status === 'scheduled';
+           return (
+               <article key={a.id} className={`pt-appt ${canCancel ? '' : 'past'}`}>
+                   <div className="pt-date" aria-hidden="true">
+                       <b>{d.getDate()}</b>
+                       <span>{d.toLocaleDateString('tr-TR', { month: 'short' })}</span>
+                   </div>
+                   <div className="pt-appt-main">
+                       <div className="pt-appt-title">{a.doctor_title || 'Dr.'} {a.doctor_first_name} {a.doctor_last_name}</div>
+                       <div className="pt-appt-sub">
+                           {d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {a.time} · {a.specialization}
+                       </div>
+                       {a.reason && <div className="pt-appt-sub">Şikâyet: {a.reason}</div>}
+                   </div>
+                   <div className="pt-appt-side">
+                       <span className={`ad-badge ${st.cls}`}>{st.label}</span>
+                       {canCancel && (
+                           <button className="ad-btn ad-btn-sm ad-btn-danger" onClick={() => handleCancelAppointment(a.id)}>İptal et</button>
+                       )}
+                   </div>
+               </article>
+           );
        };
 
        return (
-           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-               {allAppointments.map((a) => {
-                   const styles = getStatusStyles(a.status);
-                   const appDate = new Date(a.appointment_date);
-
-                   return (
-                       <div key={a.id} style={{
-                           display: 'flex',
-                           alignItems: 'center',
-                           padding: '10px 15px',
-                           backgroundColor: '#fff',
-                           borderRadius: '8px',
-                           border: '1px solid #e2e8f0',
-                           borderLeft: `4px solid ${a.isPast ? '#cbd5e1' : styles.color}`,
-                           fontSize: '0.85rem'
-                       }}>
-                           {/* Tarih ve Saat (Kompakt Yan Yana) */}
-                           <div style={{ minWidth: '90px', fontWeight: 'bold', color: '#475569', borderRight: '1px solid #f1f5f9' }}>
-                               {appDate.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} | {a.time}
-                           </div>
-
-                           {/* Doktor ve Bölüm (Daha İnce) */}
-                           <div style={{ flex: 2, paddingLeft: '15px' }}>
-                               <div style={{ fontWeight: 'bold', color: '#1e293b' }}>
-                                   Dr. {a.doctor_first_name} {a.doctor_last_name}
-                               </div>
-                               <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                                   {a.specialization}
-                               </div>
-                           </div>
-
-                           {/* Durum (Küçük Chip) */}
-                           <div style={{ flex: 1, textAlign: 'center' }}>
-                               <span style={{
-                                   fontSize: '0.65rem',
-                                   fontWeight: 'bold',
-                                   padding: '2px 8px',
-                                   borderRadius: '10px',
-                                   backgroundColor: styles.bg,
-                                   color: styles.color,
-                                   textTransform: 'uppercase'
-                               }}>
-                                   {styles.label}
-                               </span>
-                           </div>
-
-                           {/* Neden (Kısaltılmış) */}
-                           <div style={{ flex: 2, color: '#64748b', fontSize: '0.8rem', fontStyle: 'italic', padding: '0 10px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                               {a.reason || '-'}
-                           </div>
-
-                           {/* İşlem Butonu (Küçük) */}
-                           <div style={{ minWidth: '80px', textAlign: 'right' }}>
-                               {!a.isPast && a.status === 'scheduled' ? (
-                                   <button
-                                       onClick={() => handleCancelAppointment(a.id)}
-                                       style={{
-                                           padding: '4px 10px',
-                                           backgroundColor: 'transparent',
-                                           color: '#ef4444',
-                                           border: '1px solid #ef4444',
-                                           borderRadius: '5px',
-                                           cursor: 'pointer',
-                                           fontSize: '0.75rem',
-                                           fontWeight: 'bold'
-                                       }}
-                                   >
-                                       İptal
-                                   </button>
-                               ) : (
-                                   <span style={{ fontSize: '1rem' }}>
-                                       {a.status === 'completed' ? '✅' : '⌛'}
-                                   </span>
-                               )}
-                           </div>
-                       </div>
-                   );
-               })}
+           <div className="ad-page" style={{ maxWidth: 900 }}>
+               <PtHeader title="Randevularım" sub={list.length ? `${upcoming.length} yaklaşan · ${past.length} geçmiş` : 'Randevu geçmişin burada görünür.'}>{newBtn}</PtHeader>
+               {list.length === 0 ? (
+                   <PtEmpty icon="calendar" title="Henüz randevun yok" text="Poliklinik ve doktor seçerek birkaç adımda randevu alabilirsin." action={newBtn} />
+               ) : (
+                   <>
+                       <h2 className="pt-section-title">Yaklaşan</h2>
+                       {upcoming.length ? <div className="pt-list">{upcoming.map(Row)}</div>
+                           : <p className="ad-muted" style={{ margin: 0 }}>Yaklaşan randevun yok.</p>}
+                       {past.length > 0 && (<>
+                           <h2 className="pt-section-title">Geçmiş</h2>
+                           <div className="pt-list">{past.map(Row)}</div>
+                       </>)}
+                   </>
+               )}
            </div>
        );
    }
@@ -1655,14 +1561,14 @@ function renderPlaceholder(title, icon) {
                             className={"sidebar-button" + (activeSection === "profile" ? " sidebar-button-active" : "")}
                             onClick={() => setActiveSection("profile")}
                         >
-                           👤 Profil
+                           <span className="sb-ic"><PtIcon name="user" /></span>Profil
                         </button>
 
                         <button
                             className={"sidebar-button" + (activeSection === "create" ? " sidebar-button-active" : "")}
                             onClick={() => setActiveSection("create")}
                         >
-                           📅 Randevu Oluştur
+                           <span className="sb-ic"><PtIcon name="plus" /></span>Randevu Oluştur
                         </button>
 
                         {/* TEK RANDEVU LİSTESİ BUTONU */}
@@ -1670,39 +1576,39 @@ function renderPlaceholder(title, icon) {
                             className={"sidebar-button" + (activeSection === "appointments" ? " sidebar-button-active" : "")}
                             onClick={() => setActiveSection("appointments")}
                         >
-                           📋 Tüm Randevularım
+                           <span className="sb-ic"><PtIcon name="list" /></span>Tüm Randevularım
                         </button>
 
                         <button
                             className={"sidebar-button" + (activeSection === "reports" ? " sidebar-button-active" : "")}
                             onClick={() => setActiveSection("reports")}
                         >
-                            📜 Raporlarım
+                            <span className="sb-ic"><PtIcon name="report" /></span>Raporlarım
                         </button>
 
                         <button
                                 className={"sidebar-button" + (activeSection === "prescriptions" ? " sidebar-button-active" : "")}
                                 onClick={() => setActiveSection("prescriptions")}
                             >
-                                💊 Reçetelerim
+                                <span className="sb-ic"><PtIcon name="pill" /></span>Reçetelerim
                             </button>
                             <button
                                 className={"sidebar-button" + (activeSection === "lab_results" ? " sidebar-button-active" : "")}
                                 onClick={() => setActiveSection("lab_results")}
                             >
-                                🧪 Tahlil Sonuçlarım
+                                <span className="sb-ic"><PtIcon name="flask" /></span>Tahlil Sonuçlarım
                             </button>
                             <button
                                 className={"sidebar-button" + (activeSection === "radiology" ? " sidebar-button-active" : "")}
                                 onClick={() => setActiveSection("radiology")}
                             >
-                                🩻 Radyolojik Görüntüler
+                                <span className="sb-ic"><PtIcon name="scan" /></span>Radyolojik Görüntüler
                             </button>
                             <button
                                 className={"sidebar-button" + (activeSection === "epicrisis" ? " sidebar-button-active" : "")}
                                 onClick={() => setActiveSection("epicrisis")}
                             >
-                                📄 Epikriz Bilgileri
+                                <span className="sb-ic"><PtIcon name="note" /></span>Epikriz Bilgileri
                             </button>
 
                     </div>
@@ -1716,12 +1622,7 @@ function renderPlaceholder(title, icon) {
            <main className="app-main">
                {activeSection === "profile" && renderProfile()}
                {activeSection === "create" && renderCreateAppointment()}
-               {activeSection === "appointments" && (
-                   <div className="card">
-                       <h2>Tüm Randevularım</h2>
-                       {renderAppointmentsList()}
-                   </div>
-               )}
+               {activeSection === "appointments" && renderAppointmentsList()}
 
                {/* YENİ EKLENEN BÖLÜMLERİN ÇALIŞTIRILMASI */}
                {activeSection === "prescriptions" && renderPrescriptions()}
