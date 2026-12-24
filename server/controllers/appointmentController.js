@@ -372,6 +372,7 @@ export const getPatientAppointments = async (req, res) => {
             SELECT
                 a.id, a.appointment_date, a.time, a.status, a.doctor_note,
                 a.prescription, a.test_results,
+                a.reason, a.appointmentType, -- eksikti: hasta raporunda şikâyet "Belirtilmedi", randevu tipi hep "Genel Muayene" görünüyordu
                 p.first_name AS patient_first_name, p.last_name AS patient_last_name,
                 p.tc_no AS patient_tc,
                 d.first_name AS doctor_first_name, d.last_name AS doctor_last_name,
