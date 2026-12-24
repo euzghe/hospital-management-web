@@ -1,6 +1,6 @@
 # Hospital Management Web
 
-[![CI](https://github.com/euzghe/hospital-management-web/actions/workflows/ci.yml/badge.svg)](https://github.com/euzghe/hospital-management-web/actions/workflows/ci.yml)
+[![CI](https://github.com/euzghe/hospital-management-web/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/euzghe/hospital-management-web/actions/workflows/ci.yml)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs&logoColor=white)
