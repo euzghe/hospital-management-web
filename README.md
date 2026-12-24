@@ -91,7 +91,3 @@ Log in as the admin, add doctors from the admin panel, and register a patient fr
 | `node scripts/dump-schema.js` | Regenerates `schema.sql` from the live database |
 | `node scripts/double-booking-test.js` | Concurrency test: 20 parallel bookings for one slot |
 | `bash scripts/security-check.sh` | Checks registration and record-access rules |
-
-## Credits
-
-Originally developed for the SENG 429 course at Çankaya University. Thanks to Bilge Küçükçakmak for the initial setup.
