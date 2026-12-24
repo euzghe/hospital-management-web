@@ -15,7 +15,7 @@ import { ensureAuthenticated } from './middleware/authMiddleware.js';
 
 
 const app = express();
-const PORT = 5001; // Sunucunuzun çalıştığı portu (5001) kullanıyoruz.
+const PORT = process.env.PORT || 5001;
 
 // --- 1. KAPSAMLI CORS AYARI (Tüm isteklerden önce gelmeli) ---
 app.use(cors({

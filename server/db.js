@@ -1,11 +1,17 @@
 import mysql from 'mysql2/promise';
+import 'dotenv/config';
 
-// MySQL Workbench/Sunucu Bilgilerinizle Değiştirin
+// Bağlantı bilgileri server/.env dosyasından okunur (bkz. server/.env.example).
+// Şifre koda yazılmaz: .env git'e eklenmez.
+if (!process.env.DB_PASSWORD) {
+    throw new Error("DB_PASSWORD tanımlı değil! server/.env.example dosyasını server/.env olarak kopyalayıp doldurun.");
+}
+
 const dbConfig = {
-    host: 'localhost', // MySQL Workbench genellikle yerel çalışır
-    user: 'root',      // Varsayılan kullanıcı adı
-    password: '***REMOVED***', // MySQL Workbench kurulumunda belirlediğiniz şifre
-    database: 'seng429_db', // Henüz yoksa bile bu isimle bir veritabanı oluşturacağız
+    host: process.env.DB_HOST || 'localhost',
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME || 'seng429_db',
 };
 
 const pool = mysql.createPool(dbConfig);
