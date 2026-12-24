@@ -53,9 +53,47 @@ const ensureDoctor = [
     }
 ];
 
-// 📦 4. TEK BİR EXPORT BLOĞU (Hatanın çözümü burası)
+// 🩺 4. SAĞLIK PERSONELİ KONTROLÜ (Doktor veya Admin)
+// Hasta kayıtlarını (TC ile arama, tıbbi geçmiş) sadece personel görebilir.
+// Sağlık verisi KVKK'ya göre özel nitelikli kişisel veridir.
+const ensureStaff = [
+    ensureAuthenticated,
+    (req, res, next) => {
+        if (req.user.role !== 'doctor' && req.user.role !== 'admin') {
+            return res.status(403).send('Hasta kayıtlarına sadece doktor ve admin erişebilir.');
+        }
+        next();
+    }
+];
+
+// 📝 5. KAYIT YETKİSİ
+// Herkes kendini HASTA olarak kaydedebilir. Doktor veya admin hesabını sadece bir admin açabilir.
+// Rol istemciden gelir; ona güvenmek, herkesin kendini admin yapabilmesi demektir.
+const ALLOWED_ROLES = ['patient', 'doctor', 'admin'];
+
+const ensureCanRegisterRole = (req, res, next) => {
+    const role = req.body.role || 'patient';
+    if (!ALLOWED_ROLES.includes(role)) {
+        return res.status(400).send('Geçersiz rol.');
+    }
+    req.body.role = role;
+    if (role === 'patient') {
+        return next();
+    }
+    // Doktor/admin kaydı: önce token, sonra admin kontrolü
+    ensureAuthenticated(req, res, () => {
+        if (req.user.role !== 'admin') {
+            return res.status(403).send('Doktor veya admin hesabını sadece admin oluşturabilir.');
+        }
+        next();
+    });
+};
+
+// 📦 6. TEK BİR EXPORT BLOĞU
 export {
     ensureAuthenticated,
     ensureAdmin,
-    ensureDoctor
+    ensureDoctor,
+    ensureStaff,
+    ensureCanRegisterRole
 };

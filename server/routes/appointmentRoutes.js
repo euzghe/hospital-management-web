@@ -13,7 +13,7 @@ import {
 
 // YENİ EKLENEN: Auth Middleware'ı import et
 // Rotada kullanılacak doğru isim: ensureAuthenticated
-import { ensureAuthenticated } from '../middleware/authMiddleware.js';
+import { ensureAuthenticated, ensureStaff } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -35,5 +35,6 @@ router.get('/patient', ensureAuthenticated, getPatientAppointments);
 // protect -> ensureAuthenticated olarak düzeltildi
 router.patch('/:id', ensureAuthenticated, updateAppointment);
 
-router.get('/patient/tc/:tcNo', getPatientAppointmentsByTc);
+// TC ile randevu geçmişi: sadece doktor ve admin
+router.get('/patient/tc/:tcNo', ensureStaff, getPatientAppointmentsByTc);
 export default router;

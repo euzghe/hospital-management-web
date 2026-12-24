@@ -10,7 +10,7 @@ import {
 
 // 2. Middleware ismini kontrol edin.
 // Eğer dosyanızda adı 'ensureAuthenticated' ise aşağıda da onu kullanmalısınız.
-import { ensureAuthenticated } from '../middleware/authMiddleware.js';
+import { ensureAuthenticated, ensureStaff } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 
@@ -19,7 +19,8 @@ const router = express.Router();
 router.put('/profile/update', ensureAuthenticated, updatePatientProfile);
 
 // Diğer rotalar
-router.get('/search', ensureAuthenticated, searchPatientByTc);
-router.get('/history/:tcNo', ensureAuthenticated, getPatientAppointmentsByTc);
+// TC ile hasta arama ve tıbbi geçmiş: sadece doktor ve admin (hasta başkasının kaydını göremez)
+router.get('/search', ensureStaff, searchPatientByTc);
+router.get('/history/:tcNo', ensureStaff, getPatientAppointmentsByTc);
 router.get('/profile', ensureAuthenticated, getPatientProfile);
 export default router;
