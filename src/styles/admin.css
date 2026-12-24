@@ -1,0 +1,108 @@
+/* Admin paneli: Genel Bakış, Doktorlar, Poliklinikler, Performans */
+.ad-page { max-width: 1200px; }
+.ad-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.ad-header h1 { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
+.ad-header p { margin: 4px 0 0; color: var(--text-muted); }
+
+.ad-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; text-decoration: none; }
+.ad-btn:hover { background: #f9fafb; }
+.ad-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ad-btn-primary { background: var(--brand); border-color: var(--brand); color: #1f1f1f; }
+.ad-btn-primary:hover { background: #e6b93a; }
+.ad-btn-danger { color: var(--danger); border-color: #fecaca; }
+.ad-btn-danger:hover { background: var(--danger-bg); }
+.ad-btn-sm { padding: 7px 10px; font-size: .85rem; }
+
+.ad-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+.ad-panel h2 { margin: 0 0 16px; font-size: 1rem; font-weight: 600; }
+.ad-muted { color: var(--text-muted); font-size: .85rem; }
+
+/* KPI kartları */
+.ad-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.ad-kpi { display: flex; gap: 14px; align-items: flex-start; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; }
+.ad-kpi-icon { width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; }
+.ad-kpi-label { font-size: .85rem; color: var(--text-muted); }
+.ad-kpi-value { font-size: 1.9rem; font-weight: 700; line-height: 1.15; }
+.ad-kpi-sub { font-size: .8rem; color: var(--text-muted); }
+.tone-blue   { background: #dbeafe; color: #1d4ed8; }
+.tone-green  { background: var(--success-bg); color: var(--success); }
+.tone-amber  { background: var(--warning-bg); color: var(--warning); }
+.tone-violet { background: #ede9fe; color: #6d28d9; }
+
+.ad-two { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.ad-bars { display: flex; flex-direction: column; gap: 12px; }
+.ad-bar-row { display: grid; grid-template-columns: minmax(120px, 220px) 1fr 32px; align-items: center; gap: 12px; font-size: .9rem; }
+.ad-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-bar-track { height: 8px; border-radius: 999px; background: #f1f5f9; overflow: hidden; }
+.ad-bar-fill { height: 100%; border-radius: inherit; background: var(--brand); }
+.ad-bar-num { text-align: right; font-weight: 600; }
+.ad-actions-list { display: flex; flex-direction: column; gap: 10px; }
+.ad-actions-list .ad-btn { justify-content: flex-start; }
+
+/* Arama */
+.ad-toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.ad-search { position: relative; flex: 1; max-width: 420px; }
+.ad-search svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #9ca3af; }
+.ad-search input { width: 100%; padding: 10px 12px 10px 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+
+/* Avatar */
+.ad-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #fef3c7; color: #92400e; font-weight: 700; font-size: .9rem; }
+.ad-avatar-sm { width: 30px; height: 30px; font-size: .7rem; border: 2px solid #fff; margin-left: -8px; }
+.ad-avatar-sm:first-child { margin-left: 0; }
+.ad-stack { display: flex; align-items: center; }
+
+/* Doktor kartları */
+.ad-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.ad-card { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.ad-card:hover, .ad-card:focus-within { transform: translateY(-4px); border-color: var(--brand); box-shadow: 0 14px 30px rgba(17, 24, 39, .10); }
+.ad-card .ad-avatar { transition: transform .18s ease, background .18s ease; }
+.ad-card:hover .ad-avatar { transform: scale(1.06); background: var(--brand); color: #1f1f1f; }
+@media (prefers-reduced-motion: reduce) { .ad-card, .ad-card .ad-avatar { transition: none; } .ad-card:hover, .ad-card:hover .ad-avatar { transform: none; } }
+.ad-card-top { display: flex; gap: 12px; align-items: center; }
+.ad-card-name { margin: 0; font-size: 1rem; font-weight: 600; }
+.ad-chip { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: #fef9e7; color: #8a6d00; font-size: .78rem; font-weight: 600; }
+.ad-card-meta { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.ad-card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 14px; border-top: 1px solid #f1f5f9; }
+.ad-card-actions .ad-btn { flex: 1; }
+
+/* Poliklinik kartları */
+.ad-clinic-count { font-size: 1.6rem; font-weight: 700; line-height: 1; }
+.ad-warning { font-size: .78rem; color: var(--warning); background: var(--warning-bg); padding: 6px 10px; border-radius: 8px; }
+
+/* Tablo */
+.ad-table-wrap { overflow-x: auto; }
+.ad-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.ad-table th { text-align: left; font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); font-weight: 600; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.ad-table th button { all: unset; cursor: pointer; }
+.ad-table th button:focus-visible { outline: 3px solid #2563eb; }
+.ad-table td { padding: 12px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.ad-table tr:last-child td { border-bottom: none; }
+.ad-rate { display: flex; align-items: center; gap: 10px; min-width: 140px; }
+.ad-rate .ad-bar-track { flex: 1; }
+.ad-rate span { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+.fill-success { background: var(--success); }
+.fill-danger { background: var(--danger); }
+.ad-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.ad-badge.high   { background: var(--success-bg); color: var(--success); }
+.ad-badge.normal { background: #f1f5f9; color: #475569; }
+.ad-badge.risk   { background: var(--danger-bg); color: var(--danger); }
+.ad-badge.none   { background: #f8fafc; color: #94a3b8; }
+.ad-legend { margin-top: 14px; font-size: .8rem; color: var(--text-muted); }
+
+.ad-empty { grid-column: 1 / -1; padding: 48px 24px; text-align: center; border: 1px dashed #d1d5db; border-radius: 14px; background: var(--surface); color: var(--text-muted); }
+.ad-empty strong { display: block; color: var(--text); margin-bottom: 4px; }
+
+@media (max-width: 1000px) { .ad-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ad-two { grid-template-columns: 1fr; } }
+
+/* Hastalar */
+.ad-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.ad-filter { padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); font-size: .85rem; font-weight: 600; color: #475569; cursor: pointer; }
+.ad-filter[aria-pressed="true"] { background: #1f2933; border-color: #1f2933; color: #fff; }
+.ad-filter .n { margin-left: 6px; opacity: .7; font-weight: 500; }
+.ad-table tbody tr { transition: background .12s; }
+.ad-table tbody tr:hover { background: #fafafa; }
+.ad-person { display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.ad-person .ad-avatar { width: 34px; height: 34px; font-size: .75rem; background: #e0f2fe; color: #075985; }
+.ad-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; letter-spacing: .02em; }
+.ad-blood { display: inline-block; min-width: 38px; text-align: center; padding: 2px 8px; border-radius: 6px; background: #fee2e2; color: #991b1b; font-weight: 700; font-size: .8rem; }
+.ad-tag-warn { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--warning-bg); color: var(--warning); font-size: .75rem; font-weight: 600; }

@@ -1,0 +1,53 @@
+/* Admin > İzin Talepleri */
+.leave-page { max-width: 1200px; }
+
+.leave-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.leave-header h1 { margin: 0; font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; }
+.leave-header p { margin: 4px 0 0; color: var(--text-muted); }
+
+.leave-refresh { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
+.leave-refresh:hover { background: #f9fafb; }
+
+/* Özet kartları — aynı zamanda sekme */
+.leave-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 28px; }
+.leave-stat { text-align: left; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.leave-stat:hover { border-color: #cbd5e1; }
+.leave-stat[aria-selected="true"] { border-color: currentColor; box-shadow: 0 0 0 1px currentColor; }
+.leave-stat-label { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; }
+.leave-stat-count { display: block; margin-top: 6px; font-size: 2rem; font-weight: 700; color: var(--text); line-height: 1; }
+.leave-stat.pending  { color: var(--warning); }
+.leave-stat.approved { color: var(--success); }
+.leave-stat.rejected { color: var(--danger); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+/* Talep kartları */
+.leave-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.leave-card { display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.leave-card-top { display: flex; align-items: center; gap: 12px; }
+.leave-avatar { width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; background: #fef3c7; color: #92400e; font-weight: 700; }
+.leave-name { margin: 0; font-size: 1rem; font-weight: 600; }
+.leave-sub { margin: 2px 0 0; font-size: .85rem; color: var(--text-muted); }
+.leave-badge { margin-left: auto; padding: 4px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.leave-badge.pending  { background: var(--warning-bg); color: var(--warning); }
+.leave-badge.approved { background: var(--success-bg); color: var(--success); }
+.leave-badge.rejected { background: var(--danger-bg); color: var(--danger); }
+
+.leave-dates { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 14px; border-radius: 10px; background: #f9fafb; }
+.leave-dates dt { font-size: .8rem; color: var(--text-muted); }
+.leave-dates dd { margin: 0; font-weight: 600; text-align: right; }
+.leave-meta { font-size: .8rem; color: var(--text-muted); }
+.leave-warning { font-size: .8rem; color: var(--danger); font-weight: 600; }
+
+.leave-actions { display: flex; gap: 10px; margin-top: auto; }
+.leave-actions button { flex: 1; padding: 10px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+.btn-approve { border: none; background: var(--success); color: #fff; }
+.btn-approve:hover { background: #166534; }
+.btn-reject { border: 1px solid #fca5a5; background: #fff; color: var(--danger); }
+.btn-reject:hover { background: var(--danger-bg); }
+
+.leave-empty { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; border: 1px dashed #d1d5db; border-radius: 14px; background: var(--surface); color: var(--text-muted); text-align: center; }
+.leave-empty svg { color: #9ca3af; }
+.leave-empty strong { color: var(--text); font-size: 1.05rem; }
+.leave-empty p { margin: 0; }
+
+@media (max-width: 720px) { .leave-stats { grid-template-columns: 1fr; } }

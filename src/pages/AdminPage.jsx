@@ -2,6 +2,25 @@
 import axios from 'axios';
 import { useState, useEffect, useMemo } from "react";
 import "../styles/layout.css";
+import "../styles/leave.css";
+import "../styles/admin.css";
+
+// --- Küçük yardımcılar (admin ekranları) ---
+const initialsOf = (first, last) => `${first?.[0] ?? ''}${last?.[0] ?? ''}`.toLocaleUpperCase('tr-TR') || 'Dr';
+const PATHS = {
+    users: <><circle cx="9" cy="8" r="4" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7" /></>,
+    doctor: <><path d="M6 3v6a6 6 0 0 0 12 0V3" /><path d="M12 15v2a4 4 0 0 0 8 0v-3" /><circle cx="20" cy="12" r="2" /></>,
+    patient: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+    clinic: <><path d="M3 21h18M5 21V7l7-4 7 4v14" /><path d="M10 12h4M12 10v4" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+    plus: <path d="M12 5v14M5 12h14" />,
+    calendar: <><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>,
+    chart: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+};
+const Icon = ({ name, size = 18 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{PATHS[name]}</svg>
+);
 
 import {
     BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
@@ -34,6 +53,7 @@ const [doctorData, setDoctorData] = useState([]);
 const [selectedSpec, setSelectedSpec] = useState(null);
 const [selectedLog, setSelectedLog] = useState(null); // Tıklanan logu tutacak
 const [performanceData, setPerformanceData] = useState([]);
+const [perfSort, setPerfSort] = useState({ key: "score", dir: "desc" });
 const [selectedDoctorDetails, setSelectedDoctorDetails] = useState(null);
 // AdminPage.jsx içinde yeni bir state ve useEffect ekle
 const [leaveRequests, setLeaveRequests] = useState([]);
@@ -111,6 +131,7 @@ const handleRejectLeave = async (requestId) => {
     // ARAMA
     const [doctorSearch, setDoctorSearch] = useState("");
     const [patientSearch, setPatientSearch] = useState("");
+    const [patientFilter, setPatientFilter] = useState("all");
 
     // Ünvan seçenekleri
     const titleOptions = ['Dr.', 'Doç. Dr.', 'Prof. Dr.', 'Op. Dr.'];
@@ -245,11 +266,14 @@ useEffect(() => {
     /* ================= DATA FILTERING ================= */
 
     // --- Kullanıcıları Role Göre Filtreleme ve Adlandırma ---
+    // Arama: ad, soyad, branş veya e-posta (önceden sadece ada bakıyordu)
     const doctorsList = allUsers.filter(u => u.role === 'doctor').filter(d =>
-        (d.first_name || d.email).toLowerCase().includes(doctorSearch.toLowerCase())
+        [d.first_name, d.last_name, d.specialization, d.email].join(' ')
+            .toLocaleLowerCase('tr-TR').includes(doctorSearch.toLocaleLowerCase('tr-TR'))
     );
     const patientsList = allUsers.filter(u => u.role === 'patient').filter(p =>
-        (p.first_name || p.email).toLowerCase().includes(patientSearch.toLowerCase())
+        [p.first_name, p.last_name, p.email].join(' ')
+            .toLocaleLowerCase('tr-TR').includes(patientSearch.toLocaleLowerCase('tr-TR'))
     );
 
 
@@ -462,37 +486,82 @@ function renderLogs() {
                     </div>
                 </div>
             )}
-            )}
-                </div>
-            );
-        }
+        </div>
+    );
+}
 
 
     /* ================= RENDER SECTIONS ================= */
 
     function renderOverview() {
-        const totalUsers = allUsers.length;
+        // Sayılar filtrelenmemiş listeden: doktor aramasına yazılan metin genel bakışı değiştirmesin
+        const doctorCount = allUsers.filter(u => u.role === 'doctor').length;
+        const patientCount = allUsers.filter(u => u.role === 'patient').length;
+        const adminCount = allUsers.length - doctorCount - patientCount;
+        const clinics = [...clinicData].sort((a, b) => b.doctorCount - a.doctorCount);
+        const max = Math.max(1, ...clinics.map(c => c.doctorCount));
+        const kpis = [
+            { label: 'Toplam kullanıcı', value: allUsers.length, sub: `${adminCount} yönetici`, icon: 'users', tone: 'tone-blue' },
+            { label: 'Doktor', value: doctorCount, sub: `${clinics.filter(c => c.doctorCount > 0).length} poliklinikte`, icon: 'doctor', tone: 'tone-green' },
+            { label: 'Hasta', value: patientCount, sub: 'kayıtlı hasta', icon: 'patient', tone: 'tone-amber' },
+            { label: 'Poliklinik', value: specializations.length, sub: clinics[0] ? `en kalabalık: ${clinics[0].name}` : '', icon: 'clinic', tone: 'tone-violet' },
+        ];
 
         return (
-            <div>
-                <h1 className="admin-title">Genel Bakış</h1>
-                <div className="stats-grid">
-                    <div className="stat-card">
-                        <div className="stat-label">Toplam Kullanıcı</div>
-                        <div className="stat-value">{totalUsers}</div>
+            <div className="ad-page">
+                <div className="ad-header">
+                    <div>
+                        <h1>Genel Bakış</h1>
+                        <p>Hastanenin kullanıcı ve poliklinik durumu.</p>
                     </div>
-                    <div className="stat-card">
-                        <div className="stat-label">Aktif Doktor</div>
-                        <div className="stat-value">{doctorsList.length}</div>
-                    </div>
-                    <div className="stat-card">
-                        <div className="stat-label">Aktif Hasta</div>
-                        <div className="stat-value">{patientsList.length}</div>
-                    </div>
-                    <div className="stat-card">
-                        <div className="stat-label">Aktif Poliklinik</div>
-                        <div className="stat-value">{specializations.length || 'Yükleniyor'}</div>
-                    </div>
+                </div>
+
+                <div className="ad-kpis">
+                    {kpis.map(k => (
+                        <div key={k.label} className="ad-kpi">
+                            <div className={`ad-kpi-icon ${k.tone}`}><Icon name={k.icon} size={20} /></div>
+                            <div>
+                                <div className="ad-kpi-label">{k.label}</div>
+                                <div className="ad-kpi-value">{loading ? '–' : k.value}</div>
+                                <div className="ad-kpi-sub">{k.sub}</div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="ad-two">
+                    <section className="ad-panel">
+                        <h2>Polikliniklere göre doktor sayısı</h2>
+                        <div className="ad-bars">
+                            {clinics.slice(0, 8).map(c => (
+                                <div key={c.name} className="ad-bar-row">
+                                    <span className="ad-bar-name" title={c.name}>{c.name}</span>
+                                    <div className="ad-bar-track"><div className="ad-bar-fill" style={{ width: `${(c.doctorCount / max) * 100}%` }} /></div>
+                                    <span className="ad-bar-num">{c.doctorCount}</span>
+                                </div>
+                            ))}
+                            {clinics.length > 8 && (
+                                <button className="ad-btn ad-btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setActiveSection('clinics')}>
+                                    Tüm poliklinikler ({clinics.length})
+                                </button>
+                            )}
+                        </div>
+                    </section>
+
+                    <section className="ad-panel">
+                        <h2>Hızlı işlemler</h2>
+                        <div className="ad-actions-list">
+                            <button className="ad-btn ad-btn-primary" onClick={() => { setActiveSection('add'); setRegisterForm({ ...registerForm, role: 'doctor' }); }}>
+                                <Icon name="plus" /> Yeni doktor ekle
+                            </button>
+                            <button className="ad-btn" onClick={() => { setActiveSection('leaves'); fetchLeaveRequests(); }}>
+                                <Icon name="calendar" /> İzin taleplerini incele
+                            </button>
+                            <button className="ad-btn" onClick={() => setActiveSection('performance')}>
+                                <Icon name="chart" /> Doktor performansları
+                            </button>
+                        </div>
+                    </section>
                 </div>
             </div>
         );
@@ -500,146 +569,162 @@ function renderLogs() {
 
     // --- SADECE DOKTOR LİSTESİ (Ünvan Kolonu Eklendi) ---
     function renderDoctorsList() {
-        if (loading) return <div className="card">Doktorlar yükleniyor...</div>;
+        const total = allUsers.filter(u => u.role === 'doctor').length;
 
         return (
-            <div>
-                <div className="admin-subcard-header" style={{ marginBottom: '20px' }}>
-                    <h1 className="admin-title" style={{ margin: 0 }}>Doktor Yönetimi</h1>
-                    <button className="primary-button" onClick={() => { setActiveSection('add'); setRegisterForm({...registerForm, role: 'doctor'}); }}>
-                        Yeni Doktor Ekle
+            <div className="ad-page">
+                <div className="ad-header">
+                    <div>
+                        <h1>Doktorlar</h1>
+                        <p>{doctorSearch ? `${doctorsList.length} / ${total} doktor` : `${total} doktor`}</p>
+                    </div>
+                    <button className="ad-btn ad-btn-primary" onClick={() => { setActiveSection('add'); setRegisterForm({ ...registerForm, role: 'doctor' }); }}>
+                        <Icon name="plus" /> Yeni doktor
                     </button>
                 </div>
 
-                <div className="search-row" style={{ marginBottom: '30px' }}>
-                    <input
-                        className="form-input"
-                        placeholder="Doktor veya branş ara..."
-                        value={doctorSearch}
-                        onChange={(e) => setDoctorSearch(e.target.value)}
-                        style={{ width: '100%', maxWidth: '400px' }}
-                    />
+                <div className="ad-toolbar">
+                    <label className="ad-search">
+                        <Icon name="search" />
+                        <input
+                            type="search"
+                            placeholder="Ad, soyad, branş veya e-posta ara…"
+                            aria-label="Doktor ara"
+                            value={doctorSearch}
+                            onChange={(e) => setDoctorSearch(e.target.value)}
+                        />
+                    </label>
                 </div>
 
-                <div className="doctor-grid">
-                    {doctorsList.map((d) => (
-                        <div key={d.id} className="doctor-postit-card">
-                            <div className="doctor-accent"></div>
-
-                            <div style={{ marginBottom: '15px' }}>
-                                <div style={{ fontSize: '0.8rem', color: '#95a5a6', fontWeight: 'bold' }}>ID: #{d.id}</div>
-                                <h3 style={{ margin: '5px 0', color: '#2c3e50', fontSize: '1.2rem' }}>
-                                    {d.title || 'Dr.'} {d.first_name} {d.last_name}
-                                </h3>
-                                <span style={{
-                                    fontSize: '0.8rem',
-                                    padding: '4px 10px',
-                                    borderRadius: '12px',
-                                    backgroundColor: '#fdf6e3',
-                                    color: '#b58900',
-                                    fontWeight: '600'
-                                }}>
-                                    🩺 {d.specialization || 'Genel'}
-                                </span>
+                {loading ? (
+                    <div className="ad-empty">Doktorlar yükleniyor…</div>
+                ) : (
+                    <div className="ad-grid">
+                        {doctorsList.length === 0 && (
+                            <div className="ad-empty">
+                                <strong>Sonuç bulunamadı</strong>
+                                “{doctorSearch}” ile eşleşen doktor yok.
                             </div>
-
-                            <div style={{ fontSize: '0.9rem', color: '#7f8c8d', marginBottom: '20px' }}>
-                                <div style={{ marginBottom: '5px' }}>📧 {d.email}</div>
-                            </div>
-
-                            <div style={{
-                                display: 'flex',
-                                gap: '10px',
-                                borderTop: '1px solid #f1f1f1',
-                                paddingTop: '15px'
-                            }}>
-                        <button
-                            className="chip-button"
-                            style={{ flex: 1, backgroundColor: '#eee' }}
-                            onClick={() => {
-                                console.log("🔍 SEÇİLEN DOKTOR OBJESİ:", d);
-                                console.log("🎓 AKADEMİK VERİ VAR MI?:", d.academic_background);
-                                setSelectedDoctorDetails(d);
-                            }}
-                        >
-                            🔍Detay
-                        </button>
-                                <button
-                                    className="chip-button chip-info"
-                                    onClick={() => handleEditClick(d)}
-                                    style={{ flex: 1, justifyContent: 'center' }}
-                                >
-                                    Düzenle
-                                </button>
-                                <button
-                                    className="chip-button chip-danger"
-                                    onClick={() => handleDelete(d.id, 'Doktor')}
-                                    style={{ flex: 1, justifyContent: 'center' }}
-                                >
-                                    Sil
-                                </button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                        )}
+                        {doctorsList.map((d) => (
+                            <article key={d.id} className="ad-card">
+                                <div className="ad-card-top">
+                                    <div className="ad-avatar" aria-hidden="true">{initialsOf(d.first_name, d.last_name)}</div>
+                                    <div style={{ minWidth: 0 }}>
+                                        <h3 className="ad-card-name">{d.title || 'Dr.'} {d.first_name} {d.last_name}</h3>
+                                        <span className="ad-chip">{d.specialization || 'Genel'}</span>
+                                    </div>
+                                </div>
+                                <div className="ad-card-meta"><Icon name="mail" size={15} /> {d.email}</div>
+                                <div className="ad-card-actions">
+                                    <button className="ad-btn ad-btn-sm" onClick={() => setSelectedDoctorDetails(d)}>Detay</button>
+                                    <button className="ad-btn ad-btn-sm" onClick={() => handleEditClick(d)}>Düzenle</button>
+                                    <button className="ad-btn ad-btn-sm ad-btn-danger" onClick={() => handleDelete(d.id, 'Doktor')}>Sil</button>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                )}
             </div>
         );
     }
 
     // --- SADECE HASTA LİSTESİ ---
     function renderPatientsList() {
-        if (loading) return <div className="card">Hastalar yükleniyor...</div>;
+        const total = allUsers.filter(u => u.role === 'patient').length;
+        const isIncomplete = (p) => !p.tc_masked || !p.date_of_birth || !p.has_phone;
+        const FILTERS = [
+            { id: 'all', label: 'Tümü', test: () => true },
+            { id: 'upcoming', label: 'Yaklaşan randevusu olan', test: (p) => Boolean(p.next_appointment) },
+            { id: 'incomplete', label: 'Profili eksik', test: isIncomplete },
+        ];
+        const active = FILTERS.find(f => f.id === patientFilter);
+        const rows = patientsList.filter(active.test);
+        const fmt = (d) => d ? new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
+        const age = (d) => {
+            if (!d) return null;
+            const b = new Date(d), n = new Date();
+            return n.getFullYear() - b.getFullYear() - (n < new Date(n.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
+        };
+        const genderLabel = (g) => ({ male: 'Erkek', female: 'Kadın', erkek: 'Erkek', kadın: 'Kadın', kadin: 'Kadın' })[(g || '').toLocaleLowerCase('tr-TR')] || g;
 
         return (
-            <div>
-                <h1 className="admin-title">Hasta Yönetimi</h1>
-                {error && <p style={{ color: 'red' }}>{error}</p>}
-
-                <div className="card">
-                    <div className="admin-subcard-header">
-                        <h3>Mevcut Hastalar ({patientsList.length})</h3>
-                        <button className="primary-button" onClick={() => { setActiveSection('add'); setRegisterForm({...registerForm, role: 'patient'}); }}>
-                            Yeni Hasta Ekle
-                        </button>
+            <div className="ad-page">
+                <div className="ad-header">
+                    <div>
+                        <h1>Hastalar</h1>
+                        <p>{rows.length === total ? `${total} hasta` : `${rows.length} / ${total} hasta`}</p>
                     </div>
-
-                    <div className="search-row">
-                        <input
-                            className="form-input"
-                            placeholder="Hasta ara (Ad veya E-posta)..."
-                            value={patientSearch}
-                            onChange={(e) => setPatientSearch(e.target.value)}
-                        />
-                    </div>
-
-                    <table className="admin-table">
-                        <thead>
-                            <tr>
-                                <th>ID</th>
-                                <th>E-posta</th>
-                                <th>Ad Soyad</th>
-                                <th>İşlemler</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {patientsList.map((p) => (
-                                <tr key={p.id}>
-                                    <td>{p.id}</td>
-                                    <td>{p.email}</td>
-                                    <td>{p.first_name} {p.last_name}</td>
-                                    <td>
-                                        <button
-                                            className="chip-button chip-danger"
-                                            onClick={() => handleDelete(p.id, 'Hasta')}
-                                        >
-                                            Sil
-                                        </button>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                    <button className="ad-btn ad-btn-primary" onClick={() => { setActiveSection('add'); setRegisterForm({ ...registerForm, role: 'patient' }); }}>
+                        <Icon name="plus" /> Yeni hasta
+                    </button>
                 </div>
+                {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+
+                <div className="ad-toolbar">
+                    <label className="ad-search">
+                        <Icon name="search" />
+                        <input type="search" placeholder="Ad, soyad veya e-posta ara…" aria-label="Hasta ara"
+                            value={patientSearch} onChange={(e) => setPatientSearch(e.target.value)} />
+                    </label>
+                    <div className="ad-filters" role="group" aria-label="Filtre">
+                        {FILTERS.map(f => (
+                            <button key={f.id} className="ad-filter" aria-pressed={patientFilter === f.id} onClick={() => setPatientFilter(f.id)}>
+                                {f.label}<span className="n">{patientsList.filter(f.test).length}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                <section className="ad-panel" style={{ padding: 0 }}>
+                    <div className="ad-table-wrap">
+                        <table className="ad-table">
+                            <thead>
+                                <tr>
+                                    <th>Hasta</th>
+                                    <th>TC Kimlik</th>
+                                    <th>Yaş / Cinsiyet</th>
+                                    <th>Kan</th>
+                                    <th>Randevu</th>
+                                    <th>Kayıt</th>
+                                    <th><span className="visually-hidden">İşlemler</span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {loading && <tr><td colSpan="7" className="ad-muted" style={{ textAlign: 'center', padding: 32 }}>Hastalar yükleniyor…</td></tr>}
+                                {!loading && rows.length === 0 && (
+                                    <tr><td colSpan="7" className="ad-muted" style={{ textAlign: 'center', padding: 32 }}>Bu ölçütlere uyan hasta yok.</td></tr>
+                                )}
+                                {!loading && rows.map((p) => (
+                                    <tr key={p.id}>
+                                        <td>
+                                            <div className="ad-person">
+                                                <div className="ad-avatar" aria-hidden="true">{initialsOf(p.first_name, p.last_name)}</div>
+                                                <div style={{ minWidth: 0 }}>
+                                                    <div style={{ fontWeight: 600 }}>{p.first_name} {p.last_name}</div>
+                                                    <div className="ad-muted">{p.email}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>{p.tc_masked ? <span className="ad-mono">{p.tc_masked}</span> : <span className="ad-tag-warn">Girilmemiş</span>}</td>
+                                        <td>{[age(p.date_of_birth), genderLabel(p.gender)].filter(Boolean).join(' · ') || <span className="ad-muted">–</span>}</td>
+                                        <td>{p.blood_type ? <span className="ad-blood">{p.blood_type}</span> : <span className="ad-muted">–</span>}</td>
+                                        <td>
+                                            <div>{p.total_appointments} randevu</div>
+                                            {p.next_appointment && <div className="ad-muted">Sıradaki: {fmt(p.next_appointment)}</div>}
+                                        </td>
+                                        <td className="ad-muted">{fmt(p.created_at)}</td>
+                                        <td style={{ textAlign: 'right' }}>
+                                            <button className="ad-btn ad-btn-sm ad-btn-danger" onClick={() => handleDelete(p.id, 'Hasta')}
+                                                aria-label={`${p.first_name} ${p.last_name} hastasını sil`}>Sil</button>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <p className="ad-legend">TC kimlik numaraları gizlilik için maskeli gösterilir. “Profili eksik”: TC, doğum tarihi veya telefonu girilmemiş hastalar.</p>
             </div>
         );
     }
@@ -881,70 +966,58 @@ function renderLogs() {
 
     // --- POLİKLİNİKLER RENDER ---
     function renderClinics() {
-
-        // Detay görme işlemini modale yönlendir
         const handleDetailClick = (clinic) => {
             setSelectedClinicDetail(clinic);
             setShowClinicDetailModal(true);
         };
+        // "Kulak Burun Boğaz" ve "Kulak Burun Boğaz Hastalıkları" gibi biri diğerini içeren adlar: muhtemelen aynı poliklinik
+        const norm = (x) => x.toLocaleLowerCase('tr-TR').trim();
+        const similarTo = (name) => clinicData.find(o => o.name !== name && (norm(o.name).startsWith(norm(name)) || norm(name).startsWith(norm(o.name))))?.name;
 
         return (
-            <>
-                <h1 className="admin-title">Poliklinik Yönetimi</h1>
-
-                <div className="card">
-                    <h2>Mevcut Poliklinikler ({clinicData.length})</h2>
-
-                    {loading ? (
-                        <p>Poliklinikler yükleniyor...</p>
-                    ) : clinicData.length > 0 ? (
-                        <ul style={{ listStyle: 'none', padding: 0 }}>
-                            {clinicData.map((clinic) => (
-                                <li
-                                    key={clinic.name}
-                                    style={{
-                                        padding: '10px',
-                                        borderBottom: '1px solid #eee',
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center',
-                                        cursor: 'default',
-                                        backgroundColor: 'transparent'
-                                    }}
-                                >
-                                    {/* 1. Poliklinik Adı ve Doktor Sayısı (SARI YAPILDI) */}
-                                    <span style={{ fontWeight: 'bold' }}>
-                                        {clinic.name}
-                                        <span style={{ marginLeft: '10px', color: '#ffc107', fontWeight: 'bold' }}>
-                                            ({clinic.doctorCount} Doktor)
-                                        </span>
-                                    </span>
-
-                                    {/* 2. Detay Göster Butonu (SARI YAPILDI) */}
-                                    <button
-                                        style={{
-                                            padding: '5px 10px',
-                                            border: '1px solid #ffc107',
-                                            borderRadius: '4px',
-                                            cursor: 'pointer',
-                                            backgroundColor: '#ffc107', // Sarı arka plan
-                                            color: '#2b2b2b', // Koyu yazı
-                                            fontWeight: 'bold',
-                                            opacity: clinic.doctorCount === 0 ? 0.6 : 1, // Doktor yoksa soluklaştır
-                                        }}
-                                        onClick={() => handleDetailClick(clinic)}
-                                        disabled={clinic.doctorCount === 0}
-                                    >
-                                        Detay Gör
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p>Sistemde kayıtlı poliklinik bulunmamaktadır. Lütfen bir doktor ekleyiniz.</p>
-                    )}
+            <div className="ad-page">
+                <div className="ad-header">
+                    <div>
+                        <h1>Poliklinikler</h1>
+                        <p>{clinicData.length} poliklinik · {clinicData.reduce((n, c) => n + c.doctorCount, 0)} doktor</p>
+                    </div>
                 </div>
-            </>
+
+                {loading ? (
+                    <div className="ad-empty">Poliklinikler yükleniyor…</div>
+                ) : clinicData.length === 0 ? (
+                    <div className="ad-empty"><strong>Henüz poliklinik yok</strong>Poliklinikler doktor eklerken seçilen branşlardan oluşur.</div>
+                ) : (
+                    <div className="ad-grid">
+                        {[...clinicData].sort((a, b) => a.name.localeCompare(b.name, 'tr')).map((clinic) => {
+                            const similar = similarTo(clinic.name);
+                            return (
+                                <article key={clinic.name} className="ad-card">
+                                    <div className="ad-card-top">
+                                        <div className="ad-kpi-icon tone-violet"><Icon name="clinic" size={20} /></div>
+                                        <h3 className="ad-card-name" style={{ flex: 1 }}>{clinic.name}</h3>
+                                    </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                        <div>
+                                            <div className="ad-clinic-count">{clinic.doctorCount}</div>
+                                            <div className="ad-muted">doktor</div>
+                                        </div>
+                                        <div className="ad-stack">
+                                            {clinic.doctors.slice(0, 4).map(d => (
+                                                <div key={d.id} className="ad-avatar ad-avatar-sm" title={`${d.title || 'Dr.'} ${d.first_name} ${d.last_name}`}>{initialsOf(d.first_name, d.last_name)}</div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    {similar && <div className="ad-warning">“{similar}” ile aynı poliklinik olabilir</div>}
+                                    <div className="ad-card-actions">
+                                        <button className="ad-btn ad-btn-sm" onClick={() => handleDetailClick(clinic)} disabled={clinic.doctorCount === 0}>Doktorları gör</button>
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
         );
     }
 
@@ -1067,45 +1140,89 @@ function renderLogs() {
             );
 }
 function renderPerformance() {
+    const STATUS = {
+        high: { label: 'Yüksek', cls: 'high' },
+        normal: { label: 'Normal', cls: 'normal' },
+        risk: { label: 'Riskli', cls: 'risk' },
+    };
+    const rows = [...performanceData].sort((a, b) => {
+        const k = perfSort.key;
+        const va = k === 'doctor' ? (a.doctor || '') : a[k];
+        const vb = k === 'doctor' ? (b.doctor || '') : b[k];
+        const cmp = typeof va === 'string' ? va.localeCompare(vb, 'tr') : va - vb;
+        return perfSort.dir === 'asc' ? cmp : -cmp;
+    });
+    const riskCount = performanceData.filter(d => d.totalAppointments > 0 && d.status === 'risk').length;
+    const sortBy = (key) => setPerfSort(s => ({ key, dir: s.key === key && s.dir === 'desc' ? 'asc' : 'desc' }));
+    const Th = ({ k, children }) => (
+        <th aria-sort={perfSort.key === k ? (perfSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+            <button onClick={() => sortBy(k)}>{children}{perfSort.key === k ? (perfSort.dir === 'asc' ? ' ↑' : ' ↓') : ''}</button>
+        </th>
+    );
+    const Rate = ({ value, fill }) => (
+        <div className="ad-rate">
+            <div className="ad-bar-track"><div className={`ad-bar-fill ${fill}`} style={{ width: `${value}%` }} /></div>
+            <span>%{value}</span>
+        </div>
+    );
+
     return (
-        <div className="card">
-            <h1 className="admin-title">Doktor Performansları</h1>
+        <div className="ad-page">
+            <div className="ad-header">
+                <div>
+                    <h1>Doktor Performansları</h1>
+                    <p>{performanceData.length} doktor{riskCount > 0 && ` · ${riskCount} doktor riskli`}</p>
+                </div>
+            </div>
 
-            <table className="admin-table">
-                <thead>
-                    <tr>
-                        <th>Doktor</th>
-                        <th>Branş</th>
-                        <th>Tamamlanan %</th>
-                        <th>İptal %</th>
-                        <th>Yorum</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {performanceData.length > 0 ? (
-                        performanceData.map(d => (
-                            <tr key={d.id}>
-                                <td>{d.doctor}</td>
-                                <td>{d.specialization}</td>
-                                <td>%{d.completionRate}</td>
-                                <td>%{d.score}</td>
-                                <td>
-                                    {d.status === "risk" && "🔴 Riskli"}
-                                    {d.status === "normal" && "🟡 Normal"}
-                                    {d.status === "high" && "🟢 Yüksek"}
-                                </td>
+            <section className="ad-panel">
+                <div className="ad-table-wrap">
+                    <table className="ad-table">
+                        <thead>
+                            <tr>
+                                <Th k="doctor">Doktor</Th>
+                                <Th k="totalAppointments">Randevu</Th>
+                                <Th k="completionRate">Tamamlanan</Th>
+                                <Th k="cancelRate">İptal</Th>
+                                <Th k="score">Skor</Th>
+                                <th>Durum</th>
                             </tr>
-                        ))
-                    ) : (
-                        <tr>
-                            <td colSpan="5" style={{ textAlign: "center" }}>
-                                Performans verisi bulunamadı
-                            </td>
-                        </tr>
-                    )}
-                </tbody>
-
-            </table>
+                        </thead>
+                        <tbody>
+                            {rows.length === 0 && (
+                                <tr><td colSpan="6" className="ad-muted" style={{ textAlign: 'center', padding: 32 }}>Performans verisi bulunamadı</td></tr>
+                            )}
+                            {rows.map(d => {
+                                const st = d.totalAppointments === 0 ? { label: 'Veri yok', cls: 'none' } : STATUS[d.status];
+                                return (
+                                    <tr key={d.id}>
+                                        <td>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                                <div className="ad-avatar" style={{ width: 34, height: 34, fontSize: '.75rem' }} aria-hidden="true">
+                                                    {(d.doctor || '').split(' ').filter(w => !/\.$/.test(w)).slice(0, 2).map(w => w[0]).join('').toLocaleUpperCase('tr-TR') || 'Dr'}
+                                                </div>
+                                                <div>
+                                                    <div style={{ fontWeight: 600 }}>{d.doctor || 'İsimsiz doktor'}</div>
+                                                    <div className="ad-muted">{d.specialization}</div>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td>{d.totalAppointments}</td>
+                                        <td><Rate value={d.completionRate} fill="fill-success" /></td>
+                                        <td><Rate value={d.cancelRate} fill="fill-danger" /></td>
+                                        <td style={{ fontWeight: 600 }}>{d.totalAppointments === 0 ? '–' : d.score}</td>
+                                        <td><span className={`ad-badge ${st.cls}`}>{st.label}</span></td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                </div>
+                <p className="ad-legend">
+                    Skor = tamamlanma oranı − iptal oranı × 0,5. <strong>Riskli</strong>: iptal oranı %30'un üstünde.
+                    <strong> Yüksek</strong>: skor 80 ve üstü. Sütun başlıklarına tıklayarak sıralayabilirsin.
+                </p>
+            </section>
         </div>
     );
 }
@@ -1231,103 +1348,87 @@ function renderDoctorDetailsModal() {
     );
 }
 
-// AdminPage.jsx içinde yeni bir render fonksiyonu
+// Admin > İzin Talepleri
 function renderLeaveManagement() {
-    // leaveTab state'ine göre filtreleme (pending, approved, rejected)
+    const TABS = [
+        { id: 'pending', label: 'Bekleyen', badge: 'Onay bekliyor', empty: 'Onay bekleyen izin talebi yok', hint: 'Doktorlar yeni bir izin talep ettiğinde burada görünür.' },
+        { id: 'approved', label: 'Onaylanan', badge: 'Onaylandı', empty: 'Henüz onaylanmış izin yok', hint: 'Onayladığın talepler burada listelenir.' },
+        { id: 'rejected', label: 'Reddedilen', badge: 'Reddedildi', empty: 'Reddedilmiş izin yok', hint: 'Reddettiğin talepler burada listelenir.' },
+    ];
+    const counts = Object.fromEntries(TABS.map(t => [t.id, leaveRequests.filter(r => r.status === t.id).length]));
+    const tab = TABS.find(t => t.id === leaveTab);
     const filteredData = leaveRequests.filter(req => req.status === leaveTab);
 
+    const fmt = (d) => new Date(d).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
+    const startOfDay = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+    const dayCount = (a, b) => Math.round((startOfDay(b) - startOfDay(a)) / 86400000) + 1;
+    const ago = (d) => {
+        const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86400000);
+        return days <= 0 ? 'bugün' : days === 1 ? 'dün' : `${days} gün önce`;
+    };
+    const initials = (r) => `${r.first_name?.[0] ?? ''}${r.last_name?.[0] ?? ''}`.toUpperCase() || 'Dr';
+
     return (
-        <div style={{ padding: '20px' }}>
-            {/* Üst Başlık */}
-            <div style={{ marginBottom: '30px', borderBottom: '2px solid #f1f1f1', paddingBottom: '20px' }}>
-                <h1 style={{ margin: 0, color: '#2c3e50', fontSize: '1.8rem', display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ backgroundColor: '#fff3cd', padding: '10px', borderRadius: '15px' }}>⚖️</span>
-                    İzin Yönetim Paneli
-                </h1>
+        <div className="leave-page">
+            <div className="leave-header">
+                <div>
+                    <h1>İzin Talepleri</h1>
+                    <p>Doktorların izin taleplerini incele, onayla veya reddet.</p>
+                </div>
+                <button className="leave-refresh" onClick={fetchLeaveRequests}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+                    Yenile
+                </button>
             </div>
 
-            {/* Profesyonel Navigasyon Sekmeleri */}
-            <div style={{
-                display: 'flex', gap: '10px', marginBottom: '30px',
-                background: '#f8f9fa', padding: '10px', borderRadius: '18px', width: 'fit-content'
-            }}>
-                {[
-                    { id: 'pending', label: '⏳ Bekleyenler', color: '#ffc107' },
-                    { id: 'approved', label: '✅ Onaylananlar', color: '#2ecc71' },
-                    { id: 'rejected', label: '❌ Reddedilenler', color: '#e74c3c' }
-                ].map(tab => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setLeaveTab(tab.id)}
-                        style={{
-                            padding: '12px 24px', borderRadius: '12px', border: 'none',
-                            cursor: 'pointer', fontWeight: 'bold',
-                            backgroundColor: leaveTab === tab.id ? tab.color : 'transparent',
-                            color: leaveTab === tab.id ? 'white' : '#7f8c8d',
-                            transition: 'all 0.3s ease'
-                        }}
-                    >
-                        {tab.label}
+            <div className="leave-stats" role="tablist" aria-label="İzin durumu">
+                {TABS.map(t => (
+                    <button key={t.id} role="tab" aria-selected={leaveTab === t.id}
+                        className={`leave-stat ${t.id}`} onClick={() => setLeaveTab(t.id)}>
+                        <span className="leave-stat-label"><span className="dot" />{t.label}</span>
+                        <span className="leave-stat-count">{counts[t.id]}</span>
                     </button>
                 ))}
             </div>
 
-            {/* Dinamik Kart Alanı */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: '25px' }}>
-                {filteredData.length > 0 ? (
-                    filteredData.map((req) => (
-                        <div key={req.id} style={{
-                            background: 'white', borderRadius: '22px', padding: '25px',
-                            boxShadow: '0 12px 30px rgba(0,0,0,0.06)', border: '1px solid #f0f0f0',
-                            position: 'relative', overflow: 'hidden'
-                        }}>
-                            {/* Durum Çizgisi */}
-                            <div style={{
-                                position: 'absolute', left: 0, top: 0, bottom: 0, width: '6px',
-                                backgroundColor: leaveTab === 'pending' ? '#ffc107' : leaveTab === 'approved' ? '#2ecc71' : '#e74c3c'
-                            }}></div>
-
-                            {/* Doktor Bilgisi */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '15px', marginBottom: '20px' }}>
-                                <div style={{ width: '45px', height: '45px', background: '#f0f2f5', borderRadius: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold' }}>
-                                    {req.first_name ? req.first_name[0] : 'D'}
-                                </div>
+            <div className="leave-grid" role="tabpanel">
+                {filteredData.length > 0 ? filteredData.map((req) => {
+                    const end = req.end_date || req.start_date;
+                    const isPast = leaveTab === 'pending' && startOfDay(req.start_date) < startOfDay(new Date());
+                    return (
+                        <article key={req.id} className="leave-card">
+                            <div className="leave-card-top">
+                                <div className="leave-avatar" aria-hidden="true">{initials(req)}</div>
                                 <div>
-                                    <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{req.title} {req.first_name} {req.last_name}</h3>
-                                    <span style={{ fontSize: '0.85rem', color: '#95a5a6' }}>{req.specialization}</span>
+                                    <h3 className="leave-name">{req.title} {req.first_name} {req.last_name}</h3>
+                                    <p className="leave-sub">{req.specialization}</p>
                                 </div>
+                                <span className={`leave-badge ${leaveTab}`}>{tab.badge}</span>
                             </div>
 
-                            {/* Tarih ve Durum Kutusu */}
-                            <div style={{ background: '#fbfbfb', padding: '15px', borderRadius: '15px', marginBottom: '20px', border: '1px solid #f1f1f1' }}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
-                                    <span style={{ color: '#7f8c8d', fontSize: '0.9rem' }}>İzin Tarihi:</span>
-                                    <strong style={{ color: '#2c3e50' }}>{new Date(req.start_date).toLocaleDateString('tr-TR')}</strong>
-                                </div>
-                                <small style={{ color: leaveTab === 'pending' ? '#ffc107' : leaveTab === 'approved' ? '#2ecc71' : '#e74c3c', fontWeight: 'bold' }}>
-                                    {leaveTab === 'pending' ? '● ONAY BEKLİYOR' : leaveTab === 'approved' ? '✓ ONAYLANDI' : '✕ REDDEDİLDİ'}
-                                </small>
-                            </div>
+                            <dl className="leave-dates">
+                                <dt>Tarih</dt>
+                                <dd>{fmt(req.start_date) === fmt(end) ? fmt(req.start_date) : `${fmt(req.start_date)} – ${fmt(end)}`}</dd>
+                                <dt>Süre</dt>
+                                <dd>{dayCount(req.start_date, end)} gün</dd>
+                            </dl>
 
-                            {/* Sadece Bekleyenlerde Butonları Göster */}
+                            {req.request_date && <span className="leave-meta">Talep: {ago(req.request_date)}</span>}
+                            {isPast && <span className="leave-warning">İzin başlangıç tarihi geçti</span>}
+
                             {leaveTab === 'pending' && (
-                                <div style={{ display: 'flex', gap: '10px' }}>
-                                    <button
-                                        onClick={() => handleApproveLeave(req.id, req.doctor_id, req.start_date)}
-                                        style={{ flex: 2, padding: '12px', borderRadius: '12px', border: 'none', backgroundColor: '#2ecc71', color: 'white', fontWeight: 'bold', cursor: 'pointer' }}
-                                    >Onayla</button>
-                                    <button
-                                        onClick={() => handleRejectLeave(req.id)}
-                                        style={{ flex: 1, padding: '12px', borderRadius: '12px', border: '1.5px solid #e74c3c', backgroundColor: 'transparent', color: '#e74c3c', fontWeight: 'bold', cursor: 'pointer' }}
-                                    >Reddet</button>
+                                <div className="leave-actions">
+                                    <button className="btn-reject" onClick={() => handleRejectLeave(req.id)}>Reddet</button>
+                                    <button className="btn-approve" onClick={() => handleApproveLeave(req.id, req.doctor_id, req.start_date)}>Onayla</button>
                                 </div>
                             )}
-                        </div>
-                    ))
-                ) : (
-                    <div style={{ gridColumn: '1/-1', textAlign: 'center', padding: '60px', color: '#bdc3c7' }}>
-                        <div style={{ fontSize: '3.5rem' }}>🍃</div>
-                        <p>Bu kategoride herhangi bir talep bulunamadı.</p>
+                        </article>
+                    );
+                }) : (
+                    <div className="leave-empty">
+                        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /><path d="m9 16 2 2 4-4" /></svg>
+                        <strong>{tab.empty}</strong>
+                        <p>{tab.hint}</p>
                     </div>
                 )}
             </div>

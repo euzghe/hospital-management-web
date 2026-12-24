@@ -104,10 +104,19 @@ export const getAllUsers = async (req, res) => {
                 d.specialization,
                 d.title,
                 d.academic_background,
-                d.leave_dates -- VERİTABANINDAKİ İZİN SÜTUNU
+                d.leave_dates, -- VERİTABANINDAKİ İZİN SÜTUNU
+                u.created_at,
+                p.tc_no, p.gender, p.date_of_birth, p.blood_type, p.phone_number,
+                ap.total_appointments, ap.next_appointment
              FROM users u
              LEFT JOIN doctors d ON u.id = d.user_id
              LEFT JOIN patients p ON u.id = p.user_id
+             LEFT JOIN (
+                 SELECT patient_id,
+                        COUNT(*) AS total_appointments,
+                        MIN(CASE WHEN status = 'scheduled' AND appointment_date >= CURDATE() THEN appointment_date END) AS next_appointment
+                 FROM appointments GROUP BY patient_id
+             ) ap ON ap.patient_id = p.id
              ORDER BY u.id ASC`
         );
 
@@ -142,7 +151,18 @@ export const getAllUsers = async (req, res) => {
                 specialization: specialization,
                 title: title,
                 academic_background: academic_background,
-                leave_dates: leave_dates // Frontend'e gönderilecek objeye ekledik
+                leave_dates: leave_dates, // Frontend'e gönderilecek objeye ekledik
+                created_at: user.created_at,
+                ...(user.role === 'patient' && {
+                    // KVKK: liste ekranında TC'nin tamamı gerekmez; maskeli gönderilir (veri tarayıcıya hiç ulaşmaz)
+                    tc_masked: user.tc_no ? `${user.tc_no.slice(0, 3)}*****${user.tc_no.slice(-3)}` : null,
+                    gender: user.gender,
+                    date_of_birth: user.date_of_birth,
+                    blood_type: user.blood_type,
+                    has_phone: Boolean(user.phone_number),
+                    total_appointments: Number(user.total_appointments) || 0,
+                    next_appointment: user.next_appointment,
+                }),
             };
         });
 
@@ -257,7 +277,7 @@ export const getDoctorsBySpecialization = async (req, res) => {
     try {
         const query = `
             SELECT
-                CONCAT(d.title, ' ', d.first_name, ' ', d.last_name) AS doctor,
+                CONCAT_WS(' ', d.title, d.first_name, d.last_name) AS doctor, -- CONCAT, ünvan NULL ise tüm adı NULL yapıyordu
                 COUNT(a.id) AS count
             FROM appointments a
             JOIN doctors d ON a.doctor_id = d.id
@@ -442,7 +462,7 @@ export const getDoctorPerformance = async (req, res) => {
         const [rows] = await pool.execute(`
             SELECT
                 d.id,
-                CONCAT(d.title, ' ', d.first_name, ' ', d.last_name) AS doctor,
+                CONCAT_WS(' ', d.title, d.first_name, d.last_name) AS doctor, -- CONCAT, ünvan NULL ise tüm adı NULL yapıyordu
                 d.specialization,
                 COUNT(a.id) AS totalAppointments,
                 SUM(CASE WHEN a.status = 'completed' THEN 1 ELSE 0 END) AS completed,

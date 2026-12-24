@@ -7,7 +7,7 @@ import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter> // Hata 18.48.58'deki hatayı çözmek için bu satır gereklidir.
+    <BrowserRouter>
       <App />
     </BrowserRouter>
   </React.StrictMode>,
