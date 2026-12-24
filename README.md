@@ -12,11 +12,21 @@ A full-stack hospital appointment system with three roles: **patients** book app
 
 **Stack:** React 19 · Vite · React Router · Recharts · jsPDF — Node.js · Express — MySQL 8 — JWT · bcrypt
 
+![Admin overview](docs/screenshots/admin-overview.png)
+
 ## Features
 
 - **Patient:** register, book an appointment with a doctor by specialization, date and free time slot; view and cancel appointments; see prescriptions and test results.
 - **Doctor:** daily schedule, look up a patient's history by national ID (TC), write notes and prescriptions, mark appointments completed, request leave.
 - **Admin:** create doctor accounts, approve or reject leave requests, appointment and specialization statistics, doctor performance, activity log, PDF reports.
+
+## Screenshots
+
+| Doctor: weekly calendar | Doctor: appointment detail |
+|---|---|
+| ![Doctor weekly calendar](docs/screenshots/doctor-calendar.png) | ![Appointment detail with patient profile](docs/screenshots/doctor-appointment-detail.png) |
+| **Patient: appointments** | **Patient: medical report** |
+| ![Patient appointments](docs/screenshots/patient-appointments.png) | ![Patient medical report](docs/screenshots/patient-report.png) |
 
 ## Engineering notes
 
