@@ -190,3 +190,41 @@ export const getPatientDetailById = async (req, res) => {
         res.status(500).send('Sunucu hatası.');
     }
 };
+
+// Doktor/admin: randevudaki patient_id ile hastanın profilini getirir.
+// TC ile arama yetmiyordu: profilini doldurmamış (TC'si boş) hastanın detayı hiç açılamıyor, ekran "yükleniyor"da kalıyordu.
+export const getPatientByIdForStaff = async (req, res) => {
+    try {
+        const [rows] = await pool.execute(
+            `SELECT p.*, u.email
+             FROM patients p
+             JOIN users u ON p.user_id = u.id
+             WHERE p.id = ?`,
+            [req.params.id]
+        );
+        if (rows.length === 0) return res.status(404).json({ message: 'Hasta bulunamadı.' });
+        res.status(200).json(rows[0]);
+    } catch (error) {
+        console.error('Hasta detayı hatası:', error);
+        res.status(500).json({ message: 'Sunucu hatası.' });
+    }
+};
+
+export const getPatientHistoryByIdForStaff = async (req, res) => {
+    try {
+        const [appointments] = await pool.execute(
+            `SELECT a.*,
+                    d.first_name AS doctor_first_name, d.last_name AS doctor_last_name,
+                    d.specialization AS doctor_branch, d.title AS doctor_title
+             FROM appointments a
+             LEFT JOIN doctors d ON a.doctor_id = d.id
+             WHERE a.patient_id = ?
+             ORDER BY a.appointment_date DESC, a.time DESC`,
+            [req.params.id]
+        );
+        res.status(200).json(appointments);
+    } catch (error) {
+        console.error('Hasta geçmişi hatası:', error);
+        res.status(500).json({ message: 'Sunucu hatası.' });
+    }
+};

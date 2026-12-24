@@ -5,7 +5,9 @@ import {
     searchPatientByTc,
     getPatientAppointmentsByTc,
     updatePatientProfile, // Bunu eklemeyi unutmayın
-    getPatientProfile     // Eğer profil çekme rotası da buradaysa ekleyin
+    getPatientProfile,    // Eğer profil çekme rotası da buradaysa ekleyin
+    getPatientByIdForStaff,
+    getPatientHistoryByIdForStaff
 } from '../controllers/patientController.js';
 
 // 2. Middleware ismini kontrol edin.
@@ -23,4 +25,7 @@ router.put('/profile/update', ensureAuthenticated, updatePatientProfile);
 router.get('/search', ensureStaff, searchPatientByTc);
 router.get('/history/:tcNo', ensureStaff, getPatientAppointmentsByTc);
 router.get('/profile', ensureAuthenticated, getPatientProfile);
+// Hasta id'si ile (randevudaki patient_id): sadece doktor ve admin. Sadece rakam kabul eder, /profile ile çakışmaz.
+router.get('/:id(\\d+)', ensureStaff, getPatientByIdForStaff);
+router.get('/:id(\\d+)/history', ensureStaff, getPatientHistoryByIdForStaff);
 export default router;

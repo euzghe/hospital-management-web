@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Güvenlik kontrolü: sunucu çalışırken (node server.js) çalıştırın.
 #   ./scripts/security-check.sh
-# Beklenen: dört satırın hepsi ✅
+# Beklenen: beş satırın hepsi ✅
 #
 # 401 = kimliğini bilmiyorum (token yok/geçersiz), 403 = kim olduğunu biliyorum ama yetkin yok.
 API="${API:-http://localhost:5001/api}"
@@ -30,5 +30,9 @@ code=$(status -X POST "$API/auth/register" -H "Content-Type: application/json" -
 # 4) Hasta, başka birinin TC'si ile kayıt arayamamalı
 code=$(status "$API/patients/search?tc=22222222222" -H "Authorization: Bearer $token")
 [ "$code" = "403" ] && echo "✅ Hasta, başka hastanın kaydını göremiyor ($code)" || { FAILED=1; echo "❌ Hasta başka hastanın kaydına erişti! (HTTP $code)"; }
+
+# 5) Hasta, hasta id'si ile de başka birinin profiline erişememeli
+code=$(status "$API/patients/1" -H "Authorization: Bearer $token")
+[ "$code" = "403" ] && echo "✅ Hasta, id ile başka hastanın profilini göremiyor ($code)" || { FAILED=1; echo "❌ Hasta id ile başka hastanın profiline erişti! (HTTP $code)"; }
 
 exit $FAILED

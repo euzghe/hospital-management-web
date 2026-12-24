@@ -13,6 +13,8 @@ const api = axios.create({
 });
 // services/api.js (Ekleme yapın)
 export const getPatientHistory = (tc) => api.get(`/patients/history/${tc}`);
+export const getPatientById = (id) => api.get(`/patients/${id}`);
+export const getPatientHistoryById = (id) => api.get(`/patients/${id}/history`);
 
 // DoctorPage.jsx içindeki handleSearchTc fonksiyonu
 async function handleSearchTc(e) {
