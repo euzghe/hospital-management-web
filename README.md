@@ -1,5 +1,12 @@
 # Hospital Management Web
 
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=nodedotjs&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&logoColor=white)
+![JWT](https://img.shields.io/badge/Auth-JWT-000000?logo=jsonwebtokens&logoColor=white)
+![Last commit](https://img.shields.io/github/last-commit/euzghe/hospital-management-web)
+
 A full-stack hospital appointment system with three roles: **patients** book appointments, **doctors** manage their schedule and patient records, and **admins** manage staff, approve leave and view statistics.
 
 **Stack:** React 19 · Vite · React Router · Recharts · jsPDF — Node.js · Express — MySQL 8 — JWT · bcrypt
