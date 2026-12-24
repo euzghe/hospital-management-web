@@ -840,8 +840,8 @@ console.log("Gönderilen Saat (Slot):", appointment.time);
                                     >
                                         <option value="">— Doktor Seçin —</option>
                                         {filteredDoctors.map((doctor) => (
-                                            // Sadece doctor.id kullanıyoruz
-                                            <option key={doctor.id} value={doctor.id}>
+                                            // doctor_id = doctors tablosundaki id (doctor.id ise kullanıcı id'si)
+                                            <option key={doctor.doctor_id} value={doctor.doctor_id}>
                                                 {doctor.title || 'Dr.'} {doctor.first_name} {doctor.last_name}
                                             </option>
                                         ))}

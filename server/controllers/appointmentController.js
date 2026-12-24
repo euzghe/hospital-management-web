@@ -54,11 +54,12 @@ export const createAppointment = async (req, res) => {
             return res.status(400).send('Randevu tarihi veya saati geçmiş bir zaman olamaz.');
         }
 
-        // 3. KRİTİK ADIM: Doktorun asıl birincil anahtarını (ID) bul
-        // Bu adım, Foreign Key hatasını (ER_NO_REFERENCED_ROW_2) önlemek içindir.
+        // 3. Doktoru bul. doctorId her zaman doctors.id'dir.
+        // (Eskiden "id = ? OR user_id = ?" aranıyordu: bir doktorun id'si başka bir doktorun
+        // user_id'sine denk gelince iki satır dönüyor ve randevu yanlış doktora yazılabiliyordu.)
         const [doctorSearch] = await pool.execute(
-            'SELECT id, leave_dates FROM doctors WHERE id = ? OR user_id = ?',
-            [doctorId, doctorId]
+            'SELECT id, leave_dates FROM doctors WHERE id = ?',
+            [doctorId]
         );
 
         if (doctorSearch.length === 0) {
@@ -86,7 +87,10 @@ export const createAppointment = async (req, res) => {
             }
         }
 
-        // 5. Randevu Saat Çakışması Kontrolü (Asıl ID ile sorguluyoruz)
+        // 5. Randevu Saat Çakışması Kontrolü
+        // Bu kontrol kullanıcıya erken ve anlaşılır bir mesaj vermek içindir; tek başına yetmez:
+        // iki istek aynı anda bu satırdan geçerse ikisi de "boş" görür (race condition).
+        // Asıl garanti veritabanındaki benzersizlik kısıtıdır (migrations/001_one_active_appointment_per_slot.sql).
         const [existingAppointments] = await pool.execute(
             `SELECT id FROM appointments
              WHERE doctor_id = ?
@@ -120,8 +124,13 @@ export const createAppointment = async (req, res) => {
         });
 
     } catch (error) {
+        // Aynı anda gelen iki istekten ikincisi veritabanı kısıtına takılır
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).send(`Seçilen saat ${time} az önce başka bir hasta tarafından alındı.`);
+        }
         console.error('Randevu oluşturma hatası (SQL):', error.message);
-        res.status(500).send('Sunucu hatası: Randevu oluşturulamadı. ' + error.message);
+        // SQL hata detayı kullanıcıya gösterilmez (veritabanı yapısını sızdırır), sadece loglanır
+        res.status(500).send('Sunucu hatası: Randevu oluşturulamadı.');
     }
 };
 export const getTestResults = async (req, res) => {
@@ -151,10 +160,10 @@ export const getAvailableSlots = async (req, res) => {
     const appointmentDateShort = date; // Frontend'den gelen YYYY-MM-DD
 
     try {
-        // Sorguyu hem 'id' hem de 'user_id' kontrol edecek şekilde güncelleyin
+        // doctorId her zaman doctors.id'dir (bkz. createAppointment)
         const [doctorResult] = await pool.execute(
-            'SELECT leave_dates FROM doctors WHERE id = ? OR user_id = ?',
-            [doctorId, doctorId]  );
+            'SELECT leave_dates FROM doctors WHERE id = ?',
+            [doctorId]  );
 
         if (doctorResult.length === 0) {
              return res.status(404).json({ message: "Doktor bulunamadı." });
@@ -206,7 +215,7 @@ export const getAvailableSlots = async (req, res) => {
 
     } catch (error) {
         console.error('Randevu slotları çekme hatası (Detay):', error);
-        res.status(500).send('Sunucu hatası: ' + error.message);
+        res.status(500).send('Sunucu hatası: Randevu saatleri yüklenemedi.');
     }
 };
 
